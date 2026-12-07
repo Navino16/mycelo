@@ -37,7 +37,14 @@ describe('the ui package is wired into the gate', () => {
 
   // Deleting the build step leaves the suite green (whole-branch fix brief, item 4).
   it('the root ci script builds the ui package', () => {
-    expect(rootPackageJson().scripts['ci']).toContain('bun run --cwd packages/ui build')
+    const scripts = rootPackageJson().scripts
+    expect(scripts['build:ui']).toBe('bun run --cwd packages/ui build')
+    expect(scripts['ci']).toContain('bun run build:ui')
+  })
+
+  it('the CI workflow builds the ui package', () => {
+    const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
+    expect(ci).toMatch(/^\s+build-script: build:ui$/m)
   })
 
   it('the vendored rjsf-shadcn CSS has no self-referential custom properties', () => {

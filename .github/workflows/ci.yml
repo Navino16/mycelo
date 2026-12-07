@@ -1,41 +1,22 @@
-name: ci
+name: CI
 
 on:
-  # Deliberately NOT feature/**: a feature push and its pull request would produce
-  # two runs on the same commit, and the cancelled one shows on the PR as a failed
-  # check. CI on a phase branch comes from opening the draft PR with the phase's
-  # first commit instead — draft does not suppress pull_request runs.
-  push:
-    branches: [main, develop]
   pull_request:
-  # Manual re-run from the Actions tab, without pushing an empty commit.
-  workflow_dispatch:
+    branches: [main, develop]
 
-# Narrower than the repository default, which this does not inherit.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
-# With no overlapping triggers, the PR number is the right key: successive pushes
-# to an open PR collapse into one group and the superseded run is cancelled.
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          # The pinned version lives in .bun-version alone, so it cannot drift.
-          bun-version-file: .bun-version
-
-      - run: bun install --frozen-lockfile
-
-      # Separate steps so the Actions UI names the one that failed. Same commands
-      # `bun run ci` chains locally.
-      - run: bun run lint
-      - run: bun run typecheck
-      - run: bun run test
+  ci:
+    uses: Navino16/.github/.github/workflows/ci.yml@1.5.0
+    with:
+      package-manager: bun
+      bun-version-file: .bun-version
+      build-script: build:ui
+      coverage-files: .reports/coverage/lcov.info
+    secrets: inherit

@@ -13,3 +13,6 @@ mycelo.db*
 
 # Subagent-driven development scratch: ledger, briefs, review packages.
 .superpowers/
+
+# Coverage and JUnit results of test:coverage.
+.reports/
