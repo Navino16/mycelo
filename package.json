@@ -11,8 +11,10 @@
     "lint": "eslint .",
     "typecheck": "tsc -b && tsc -p tsconfig.spec.json && bun run --cwd packages/ui typecheck",
     "test": "bun test",
-    "ci": "bun run lint && bun run typecheck && bun run test && bun run --cwd packages/ui build",
+    "test:coverage": "bun test --coverage --coverage-reporter=lcov --coverage-dir=.reports/coverage --reporter=junit --reporter-outfile=.reports/junit.xml",
+    "ci": "bun run lint && bun run typecheck && bun run test && bun run build:ui",
     "build": "tsc -b",
+    "build:ui": "bun run --cwd packages/ui build",
     "start": "bun packages/core/src/index.ts"
   },
   "devDependencies": {
