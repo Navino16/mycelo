@@ -396,4 +396,15 @@ describe("a person's detail layout", () => {
     expect(roles.className.split(/\s+/)).toContain('md:order-3')
     expect(rights.className.split(/\s+/)).toContain('md:order-2')
   })
+
+  // 2i-R4: the tall rights card spans the left column's rows instead of sharing row one.
+  it('spans the rights card over the left column rows so the roles card is not pushed down', async () => {
+    mockApi({ person: TWO_ROLES })
+    renderDetail()
+
+    const rights = (await screen.findByTestId('rights')).className.split(/\s+/)
+    for (const token of ['md:col-start-2', 'md:row-start-1', 'md:row-span-3']) expect(rights).toContain(token)
+    const grid = screen.getByTestId('person-grid').className.split(/\s+/)
+    expect(grid).toContain('md:grid-rows-[auto_auto_1fr]')
+  })
 })

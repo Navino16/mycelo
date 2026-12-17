@@ -164,9 +164,9 @@ export function PersonDetail(): React.JSX.Element {
           )}
           {reviewError !== null && <p role="alert" className={`text-body ${crit.text}`}>{reviewError}</p>}
 
-          {/* Row 2i-D-2: a grid row stretches its cells, so the identities card grew to the
-              height of the 23-row rights card beside it. */}
-          <div data-testid="person-grid" className="grid gap-4 md:grid-cols-2 md:items-start">
+          {/* Rows 2i-D-2 and 2i-R4: rights span the three left-column rows (the last one takes
+              the slack), so a short identities card does not leave a gap above the roles. */}
+          <div data-testid="person-grid" className="grid gap-4 md:grid-cols-2 md:grid-rows-[auto_auto_1fr] md:items-start">
             {/* Row 2i-M-1: the DOM is now identities, roles, rights, so a phone (no `md:`) reads
                 the artboard's order structurally. `md:order-*` alone reconstructs 2i-D-1's
                 columns at desktop width. */}
@@ -237,7 +237,7 @@ export function PersonDetail(): React.JSX.Element {
             </section>
 
             {granted !== null && (
-              <section data-testid="rights" className="space-y-3 rounded-xl border border-line bg-surface p-4 md:order-2">
+              <section data-testid="rights" className="space-y-3 rounded-xl border border-line bg-surface p-4 md:order-2 md:col-start-2 md:row-span-3 md:row-start-1">
                 <h2 className={`text-title font-semibold ${ok.text}`}>
                   {plural(t, 'person.mayRun', totalCommands, {
                     granted: granted.length, total: totalCommands,
