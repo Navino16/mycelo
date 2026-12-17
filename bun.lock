@@ -106,7 +106,7 @@
     },
     "packages/septum": {
       "name": "@mycelo/septum",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "intl-messageformat": "^12.2.1",
         "zod": "^4.4.3",
