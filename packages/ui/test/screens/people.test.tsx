@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { MemoryRouter } from 'react-router'
 import { ChromeContext } from '../../src/chrome.tsx'
@@ -132,6 +132,39 @@ describe('the people list', () => {
     expect(screen.queryByText('Person 26')).toBeNull()
     expect(screen.getByText('128 known')).toBeDefined()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('withholds the known count until the list has answered', async () => {
+    mockApi({ fail: true })
+    renderPeople()
+
+    await screen.findByRole('alert')
+    expect(screen.queryByText(/known/)).toBeNull()
+  })
+
+  it('counts one person in the singular, in French too', async () => {
+    mockApi({ people: population(1) })
+    renderPeople()
+    expect(await screen.findByText('1 known')).toBeDefined()
+    cleanup()
+
+    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+    try {
+      mockApi({ people: population(1) })
+      renderPeople()
+      expect(await screen.findByText('1 connue')).toBeDefined()
+    } finally {
+      globalThis.localStorage?.removeItem('mycelo.locale')
+    }
+  })
+
+  it('gives the search field a fixed width from md, full width below', async () => {
+    mockApi()
+    renderPeople()
+
+    const tokens = (await screen.findByLabelText('Search')).className.split(/\s+/)
+    expect(tokens).toContain('w-full')
+    expect(tokens).toContain('md:w-80')
   })
 
   // Both columns are fetched by the old screen and rendered by nothing (§3 rows 17-18).

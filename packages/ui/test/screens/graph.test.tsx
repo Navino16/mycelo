@@ -125,6 +125,9 @@ describe('the anastomosis graph', () => {
 
     expect(await screen.findByText('Nothing to draw')).toBeDefined()
     expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.queryByText(/plugins · /)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Only failures' })).toBeNull()
+    expect(screen.queryByTestId('pageheader-actions')).toBeNull()
   })
 
   // brief §5: a dormant node's literal reason must show, not just the word. Scoped to the
@@ -374,6 +377,16 @@ describe('the anastomosis graph', () => {
     expect(screen.getByText('unsatisfied link')).toBeDefined()
     expect(screen.getByText('left to right: channels → filters → core → commands → systems'))
       .toBeDefined()
+  })
+
+  it('shows the legend from md only', async () => {
+    serve(EDGES)
+    renderGraph()
+
+    const legend = (await screen.findByRole('button', { name: 'Only failures' })).parentElement
+    const tokens = legend?.className.split(/\s+/) ?? []
+    expect(tokens).toContain('hidden')
+    expect(tokens).toContain('md:flex')
   })
 
   it('carries the two cards that explain the break and the breakpoint', async () => {

@@ -286,6 +286,13 @@ describe('what each row states about a role', () => {
     expect(within(row('family')).getByText('2 of 4')).toBeDefined()
   })
 
+  it('states the full reach of a registry holding a single command as 1/1', async () => {
+    mockApi({ commands: { help: [command('help', 'help')] } })
+    renderRoles()
+
+    expect(within(await screen.findByTestId('role-owner')).getByText('1/1')).toBeDefined()
+  })
+
   it('states the full reach the same way in French', async () => {
     globalThis.localStorage?.setItem('mycelo.locale', 'fr')
     try {
@@ -388,6 +395,44 @@ describe('the phone row', () => {
 // A count nobody confirmed is withheld, never rendered as 0: a screen claiming `0 commands`
 // states something about the substrate that no route answered. The holder count arrives bundled
 // on the role, so only the commands count still has that failure mode.
+describe('the phone row, as classes', () => {
+  const tokens = (el: Element): string[] => (el.getAttribute('class') ?? '').split(/\s+/)
+
+  it('lays the row out as three phone columns and a pointer, then the five desktop ones', async () => {
+    mockApi()
+    renderRoles()
+
+    const inner = (await screen.findByTestId('role-guest')).firstElementChild as HTMLElement
+    for (const token of ['grid', 'cursor-pointer', 'grid-cols-[auto_minmax(0,1fr)_auto]']) expect(tokens(inner)).toContain(token)
+    expect(tokens(inner).some((c) => c.startsWith('md:grid-cols-'))).toBe(true)
+  })
+
+  it('right-aligns the holders and hides the chevron from assistive technology', async () => {
+    mockApi()
+    renderRoles()
+
+    const guest = within(await screen.findByTestId('role-guest'))
+    expect(tokens(guest.getByText('0 people'))).toContain('text-right')
+    expect(guest.getByText('›').getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('spans the default lead over the three phone columns', async () => {
+    mockApi()
+    renderRoles()
+
+    const lead = within(await screen.findByTestId('role-guest')).getByText('What an unknown sender gets on first contact.')
+    expect(tokens(lead)).toContain('col-span-3')
+  })
+
+  it('leads the phone wildcards with a middle dot, dropped at md', async () => {
+    mockApi()
+    renderRoles()
+
+    const wildcards = within(await screen.findByTestId('role-family')).getByText('radarr.*')
+    expect(tokens(wildcards)).toContain("before:content-['·\\00a0']")
+  })
+})
+
 describe('a count still in flight, or refused', () => {
   it('shows no 0 commands in the summary when /api/commands is refused', async () => {
     mockApi({ commandsStatus: 500, people: 128 })

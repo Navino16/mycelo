@@ -147,6 +147,14 @@ describe('a person', () => {
 
   // I2: rulings 15 concern 1 and 16 Imp 1 converted two screens to allSettled and reached
   // none of the five after them. The file's own comment claimed this behaviour already.
+  it('keeps the page header, the id as its title, while the person is not loaded', async () => {
+    mockApi({ fail: true })
+    renderDetail()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'zelda-1' })).toBeDefined()
+    expect(screen.getByTestId('pageheader-pill')).toBeDefined()
+  })
+
   it('keeps the person when the roles join is refused, losing only the rights panel', async () => {
     mockApi({ person: TWO_ROLES, rolesFail: true })
     renderDetail()
@@ -175,6 +183,15 @@ describe('a person', () => {
     expect(await screen.findByText('1 identity')).toBeDefined()
   })
 
+  it('lets a long name shrink and truncate beside its avatar', async () => {
+    mockApi()
+    renderDetail()
+
+    const name = await screen.findByText('Zelda', { selector: 'span' })
+    expect(name.className.split(/\s+/)).toContain('truncate')
+    expect(name.parentElement?.className.split(/\s+/)).toContain('min-w-0')
+  })
+
   it('says merging is manual, which no other surface says', async () => {
     mockApi()
     renderDetail()
@@ -187,7 +204,8 @@ describe('a person', () => {
     renderDetail()
     const date = (locale: string): string =>
       new Date(UNREVIEWED.firstSeen).toLocaleDateString(locale, { dateStyle: 'medium' })
-    expect(await screen.findByText(`First seen: ${date('en')}`)).toBeDefined()
+    const line = await screen.findByText(`First seen: ${date('en')}`)
+    expect(line.className.split(/\s+/)).toContain('text-text/60')
     cleanup()
 
     globalThis.localStorage?.setItem('mycelo.locale', 'fr')
@@ -284,6 +302,7 @@ describe('the never-reviewed banner', () => {
     const banner = await screen.findByTestId('never-reviewed')
     expect(within(banner).getByText(/was given guest automatically on first contact/)).toBeDefined()
     expect(within(banner).getByRole('button', { name: 'Mark as reviewed' })).toBeDefined()
+    expect(screen.getAllByRole('button', { name: 'Mark as reviewed' })).toHaveLength(1)
     // 2i-desktop draws the header pill without a banner, 2i-mobile the banner without the
     // pill: the banner's own heading is the only 'Never reviewed' on the page.
     expect(screen.queryAllByText('Never reviewed')).toHaveLength(1)
@@ -326,6 +345,7 @@ describe('the never-reviewed banner', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Zelda' })).toBeDefined()
     expect(screen.queryByTestId('never-reviewed')).toBeNull()
+    expect(screen.queryByText('Never reviewed')).toBeNull()
   })
 })
 

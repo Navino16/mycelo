@@ -188,6 +188,7 @@ describe('browsing a source', () => {
 
     await waitFor(() => { expect(screen.getByText('This source offers nothing.')).toBeDefined() })
     expect(screen.queryByRole('list')).toBeNull()
+    expect(screen.queryByRole('searchbox')).toBeNull()
   })
 })
 
@@ -201,6 +202,15 @@ describe('finding a spore in a source', () => {
 
     expect(screen.getByText('hypha-signal')).toBeDefined()
     expect(screen.queryByText('rhiza-radarr')).toBeNull()
+  })
+
+  it('gives the search field a fixed width from md, full width below', async () => {
+    serve({ offers: offers(2) })
+    renderBrowse()
+
+    const tokens = (await screen.findByRole('searchbox')).className.split(/\s+/)
+    expect(tokens).toContain('w-full')
+    expect(tokens).toContain('md:w-70')
   })
 
   it('says nothing matched rather than showing an empty list', async () => {
@@ -383,6 +393,15 @@ describe('the detail the core attached to an unreachable source', () => {
     expect(within(alert).getByText(/not answering/).compareDocumentPosition(detail) & follows).toBeTruthy()
   })
 
+  it('ignores a detail that is not a string', async () => {
+    serve({ offersFail: true, offersDetail: 42 as unknown as string })
+    renderBrowse()
+
+    const alert = await screen.findByRole('alert')
+    await within(alert).findByText('could not read it')
+    expect(alert.querySelectorAll('p')).toHaveLength(2)
+  })
+
   it('renders no empty element when there is no detail', async () => {
     serve({ offersFail: true })
     renderBrowse()
@@ -408,6 +427,7 @@ describe('an offer row navigates as a whole', () => {
     const offer = await rowOf('offer-spore-1')
     expect(offer.getAttribute('role')).toBe('link')
     expect(offer.getAttribute('tabindex')).toBe('0')
+    expect(offer.className.split(/\s+/)).toContain('cursor-pointer')
   })
 
   it('routes to the spore detail when the row itself is clicked', async () => {

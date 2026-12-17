@@ -864,6 +864,10 @@ describe('the page title block', () => {
 
     expect(screen.getByText('Substrate')).toBeDefined()
     expect(screen.getByText('Overview')).toBeDefined()
+    expect(screen.getByText('Substrate').className.split(/\s+/)).toContain('md:hidden')
+    const desktop = screen.getByText('Overview').className.split(/\s+/)
+    expect(desktop).toContain('hidden')
+    expect(desktop).toContain('md:inline')
     expect(screen.getByText('mycelo 0.9.3 · up 14d 03h')).toBeDefined()
   })
 
@@ -896,6 +900,15 @@ describe('the page title block', () => {
 
   // useUptimeLine answers null for an unreadable uptime; `up 0s` is indistinguishable from a
   // fresh boot, so the line is absent rather than wrong.
+  it('prints the uptime alone while the version is the 0.0.0 placeholder', async () => {
+    mockCounts(COMPLETE)
+    renderOverview(GERMINATED, {}, { substrate: { ...SUBSTRATE, version: '0.0.0' }, counts: null, host: '' })
+    await act(() => Promise.resolve())
+
+    expect(screen.getByText('up 14d 03h')).toBeDefined()
+    expect(screen.queryByText(/mycelo/)).toBeNull()
+  })
+
   it('prints no uptime line when the substrate never answered', async () => {
     mockCounts(COMPLETE)
     renderOverview(GERMINATED, {}, { substrate: null, counts: null, host: '' })
@@ -1103,6 +1116,18 @@ describe('the guided path out of an empty substrate', () => {
     expect(screen.queryByText('Add a source')).toBeNull()
     expect(screen.queryByText('Install a channel')).toBeNull()
     expect(screen.queryByText('Create a role')).toBeNull()
+  })
+
+  it.each(['/api/roles', '/api/plugins'])('withholds the guided panel when %s was refused', async (route) => {
+    await withHealth(GERMINATED, {
+      sources: [], plugins: NO_CHANNEL, roles: [],
+      refuse: [route],
+    })
+
+    expect(await screen.findByRole('alert')).toBeDefined()
+    expect(screen.queryByText('Nothing is installed yet')).toBeNull()
+    expect(screen.queryByText('Setup is not finished')).toBeNull()
+    expect(screen.queryByText('Add a source')).toBeNull()
   })
 
   // ruling F16: the core's own boot log calls a zero-spore germination a substrate that

@@ -626,8 +626,51 @@ describe('deleting a role from the editor', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
 
-    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'a role held by someone cannot be deleted')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveProperty('textContent', 'a role held by someone cannot be deleted')
+    expect(alert.className.split(/\s+/)).toContain('text-crit')
     expect(screen.queryByText('the roles list')).toBeNull()
+  })
+
+  it('sets the delete button apart from the primary, muted and bordered', async () => {
+    mockApi({ role: { name: 'media', builtin: false, patterns: ['plex.*'], holders: 0 } })
+    renderEditor('media')
+
+    const tokens = (await screen.findByRole('button', { name: 'Delete' })).className.split(/\s+/)
+    for (const token of ['border', 'border-line', 'text-body', 'text-text/70']) expect(tokens).toContain(token)
+  })
+
+  it('says something went wrong when the delete never reached the core', async () => {
+    mockApi({ role: { name: 'media', builtin: false, patterns: ['plex.*'], holders: 0 } })
+    const served = globalThis.fetch
+    globalThis.fetch = mock((url: string, init?: RequestInit) => (
+      init?.method === 'DELETE' ? Promise.reject(new TypeError('offline')) : served(url, init)
+    )) as unknown as typeof fetch
+    renderEditor('media')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Something went wrong')
+  })
+
+  it('clears the refusal as soon as the delete is tried again', async () => {
+    mockApi({ role: { name: 'media', builtin: false, patterns: ['plex.*'], holders: 0 } })
+    const served = globalThis.fetch
+    let deletes = 0
+    globalThis.fetch = mock((url: string, init?: RequestInit) => {
+      if (init?.method !== 'DELETE') return served(url, init)
+      deletes += 1
+      return deletes === 1
+        ? Promise.resolve(json({ error: { message: 'refused' } }, 400))
+        : new Promise<Response>(() => undefined)
+    }) as unknown as typeof fetch
+    renderEditor('media')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'refused')
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() => { expect(screen.queryByRole('alert')).toBeNull() })
   })
 })
 

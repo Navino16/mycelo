@@ -276,6 +276,15 @@ describe('the spore detail screen', () => {
     expect(trail.textContent).toContain('Sources')
     expect(trail.textContent).toContain('My mirror')
     expect(trail.textContent).toContain('Enzymes')
+    expect(within(trail).getByRole('link', { name: 'My mirror' }).getAttribute('href')).toBe('/sources/2')
+  })
+
+  it('keeps the page header, the name as its title, while the spore is loading', () => {
+    globalThis.fetch = mock(() => new Promise<Response>(() => undefined))
+    renderDetail()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'enzyme-welcome' })).toBeDefined()
+    expect(screen.getByTestId('pageheader-pill')).toBeDefined()
   })
 
   it('chips the install state, the newest strain and the command count', async () => {
@@ -644,6 +653,9 @@ describe('a spore detail whose source cannot serve it', () => {
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('this is a local spores directory')
     expect(alert.textContent).not.toBe('Something went wrong')
+    expect(screen.getByRole('heading', { level: 1, name: 'admin' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 2, name: 'This spore could not be read' })).toBeDefined()
+    expect(screen.getByTestId('pageheader-pill')).toBeDefined()
   })
 
   // The rule: only a 404 means the source answered and holds nothing here.

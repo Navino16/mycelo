@@ -201,7 +201,7 @@ describe('the sources list', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     // The summary is withheld, never under-summed: `2 registries · 61 spores visible` while
     // one source has not answered is a wrong number with no marker on it.
-    expect(screen.queryByText(/registries · \d+ spores visible/)).toBeNull()
+    expect(screen.queryByText(/registries ·/)).toBeNull()
   })
 
   // Discriminates withholding from never rendering: the same table with every count in
@@ -234,8 +234,26 @@ describe('the sources list', () => {
     expect(line.className.split(/\s+/)).toContain('text-warn')
     expect(line.className.split(/\s+/)).toContain('order-5')
     expect(line.className.split(/\s+/)).toContain('md:order-none')
+    expect(line.className.split(/\s+/)).toContain('break-words')
     expect(within(screen.getByTestId('source-1')).queryByText(detail)).toBeNull()
     expect(screen.getByText(/An unreachable source blocks installing/)).toBeDefined()
+  })
+
+  it('keeps the detail of every unreachable source, not only the last to answer', async () => {
+    mockApi([OFFICIAL, THIRD_PARTY], { detail: 'the rate limit is exhausted' })
+    renderSources()
+
+    await waitFor(() => { expect(screen.getAllByText('the rate limit is exhausted')).toHaveLength(2) })
+    expect(within(screen.getByTestId('source-1')).getByText('the rate limit is exhausted')).toBeDefined()
+    expect(within(screen.getByTestId('source-2')).getByText('the rate limit is exhausted')).toBeDefined()
+  })
+
+  it('ignores a detail that is not a string', async () => {
+    mockApi([OFFICIAL, THIRD_PARTY], { catalogues: { 1: 61 }, detail: 42 as unknown as string })
+    renderSources()
+
+    await waitFor(() => { expect(within(screen.getByTestId('source-1')).getByText('61 spores')).toBeDefined() })
+    expect(screen.getByTestId('source-2').children).toHaveLength(5)
   })
 
   it('fires no count request when a local source is saved', async () => {

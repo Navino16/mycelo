@@ -163,6 +163,7 @@ const DEFAULTS: FormSchema = {
       plain: { type: 'string', title: 'Plain' },
       token: { type: 'string', title: 'Token', default: '' },
       enabled: { type: 'boolean', title: 'Enabled', default: false },
+      retries: { type: 'number', title: 'Retries', default: 0 },
       url: { type: 'string', title: 'URL', default: 'http://x' },
     },
   },
@@ -933,7 +934,31 @@ describe("the generated form's page frame", () => {
     // the empty string must not show up as a rank of its own.
     expect(screen.getAllByText('text')).toHaveLength(2)
     expect(screen.getByText('yes/no · default false')).toBeDefined()
+    expect(screen.getByText('number · default 0')).toBeDefined()
     expect(screen.getByText('text · default http://x')).toBeDefined()
+  })
+
+  it('says a described field once, whether or not the widget owns its label', async () => {
+    mockVault({
+      schema: {
+        available: true,
+        secrets: [],
+        schema: {
+          type: 'object',
+          properties: {
+            address: { type: 'string', title: 'Address', description: 'Where it lives' },
+            notify: { type: 'boolean', title: 'Notify', description: 'Ping me' },
+          },
+        },
+      },
+      detail: DISABLED,
+      settings: {},
+    })
+    renderSettings()
+
+    await waitFor(() => { expect(screen.getByLabelText('Address')).toBeDefined() })
+    expect(screen.getAllByText('Where it lives')).toHaveLength(1)
+    expect(screen.getAllByText('Ping me')).toHaveLength(1)
   })
 
   // 2c-1: the artboard draws each field as a bordered row, label+meta left and the input

@@ -497,12 +497,21 @@ describe('the plugins list chrome', () => {
     expect(await screen.findByText('2 installed · 2 commands')).toBeDefined()
   })
 
+  it('counts nothing until the list has answered', async () => {
+    serveError()
+    renderPlugins()
+
+    await screen.findByRole('alert')
+    expect(screen.queryByText(/installed ·/)).toBeNull()
+  })
+
   it('offers inoculation, which is a source away', async () => {
     serve(GROUPS)
     renderPlugins()
 
     const link = await screen.findByRole('link', { name: 'Inoculate' })
     expect(link.getAttribute('href')).toBe('/sources')
+    expect(link.className.split(/\s+/)).toContain('shrink-0')
   })
 
   // happy-dom performs no layout, so a getBoundingClientRect assertion at 390px reads a

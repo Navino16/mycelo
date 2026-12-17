@@ -382,6 +382,30 @@ describe('the dormant plugin detail, as 1c draws it', () => {
     expect(screen.queryByRole('button', { name: 'Retry germination' })).toBeNull()
   })
 
+  it('offers the retry and no Disable for a disabled plugin while the runtime is degraded', async () => {
+    serve({ ...DORMANT, enabled: false, state: 'disabled' })
+    renderDetail(DEGRADED)
+
+    expect(await screen.findByRole('button', { name: 'Retry germination' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Disable' })).toBeNull()
+  })
+
+  it('renders no actions block for a disabled plugin while the runtime is germinated', async () => {
+    serve({ ...DORMANT, enabled: false, state: 'disabled' })
+    renderDetail(GERMINATED)
+
+    await screen.findByRole('heading', { level: 1, name: 'radarr' })
+    expect(screen.queryByTestId('pageheader-actions')).toBeNull()
+  })
+
+  it('keeps the page header, the name as its title, while the plugin is not loaded', async () => {
+    serveError()
+    renderDetail()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'radarr' })).toBeDefined()
+    expect(screen.getByTestId('pageheader-pill')).toBeDefined()
+  })
+
   it('retries germination while the runtime is degraded, through the route that allows it', async () => {
     const calls: string[] = []
     globalThis.fetch = mock((url: string, init?: RequestInit) => {

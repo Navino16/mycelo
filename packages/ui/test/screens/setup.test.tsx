@@ -102,6 +102,17 @@ describe('the setup wizard', () => {
     expect(screen.getByLabelText('Repeat password').getAttribute('type')).toBe('password')
   })
 
+  it('keeps each field clear of its reveal button, and mutes both buttons', () => {
+    renderSetup()
+
+    for (const label of ['Password', 'Repeat password']) {
+      expect(screen.getByLabelText(label).className.split(/\s+/)).toContain('pr-20')
+    }
+    for (const button of screen.getAllByRole('button', { name: 'Show' })) {
+      expect(button.className.split(/\s+/)).toContain('text-text/60')
+    }
+  })
+
   // 2a's eyebrow. Setup renders outside ChromeProvider, so the host cannot come from useChrome().
   it('shows the host it is running on', () => {
     renderSetup()
@@ -120,10 +131,12 @@ describe('the setup wizard', () => {
   })
 
   it('names the core version beside the host in English too', async () => {
-    globalThis.fetch = setupState({ required: true, version: '0.1.0' })
+    const answered = setupState({ required: true, version: '0.1.0' })
+    globalThis.fetch = answered
     renderSetup()
 
     expect(await screen.findByText(`mycelo 0.1.0 · ${globalThis.location.host}`)).toBeDefined()
+    expect((answered as unknown as { mock: { calls: [string][] } }).mock.calls[0]?.[0]).toBe('/api/setup')
   })
 
   it('keeps the host alone while the version is the 0.0.0 placeholder', async () => {
