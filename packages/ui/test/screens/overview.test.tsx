@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { ChromeContext } from '../../src/chrome.tsx'
 import { AttentionTable } from '../../src/components/AttentionTable.tsx'
 import { diagnose } from '../../src/components/DormantDiagnosis.tsx'
@@ -1235,5 +1235,93 @@ describe("the attention table's phone template", () => {
     } finally {
       globalThis.localStorage?.removeItem('mycelo.locale')
     }
+  })
+})
+
+// 2f-R2: the row is the target; its inner links keep their own destination.
+describe('an attention row navigates as a whole', () => {
+  const ROW = {
+    name: 'radarr',
+    kind: 'rhiza' as const,
+    state: 'unreachable' as const,
+    reason: "le système n'a pas répondu",
+    action: { to: '/plugins/radarr/settings', label: 'Corriger ses réglages' },
+  }
+
+  function Path(): React.JSX.Element { return <p data-testid="path">{useLocation().pathname}</p> }
+
+  function Probe({ text }: { text: string }): React.JSX.Element {
+    const navigate = useNavigate()
+    return (
+      <div>
+        <p>{text}</p>
+        <button type="button" onClick={() => { void navigate(-1) }}>go back</button>
+      </div>
+    )
+  }
+
+  function renderRouted(): void {
+    render(
+      <I18nProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <Path />
+          <Routes>
+            <Route path="/" element={<AttentionTable rows={[ROW]} />} />
+            <Route path="/plugins/:name" element={<Probe text="plugin detail" />} />
+            <Route path="/plugins/:name/settings" element={<Probe text="plugin settings" />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nProvider>,
+    )
+  }
+
+  const path = (): string | null => screen.getByTestId('path').textContent
+
+  it('exposes the row as a keyboard-focusable link target, the <li> staying a listitem', () => {
+    renderRouted()
+    const row = screen.getByTestId('attention-radarr')
+    expect(row.tagName).toBe('LI')
+    expect(row.firstElementChild?.getAttribute('role')).toBe('link')
+    expect(row.firstElementChild?.getAttribute('tabindex')).toBe('0')
+  })
+
+  it('routes to the plugin when the row itself is clicked', async () => {
+    renderRouted()
+    fireEvent.click(screen.getByText(ROW.reason))
+    expect(await screen.findByText('plugin detail')).toBeDefined()
+    expect(path()).toBe('/plugins/radarr')
+  })
+
+  it('routes to the plugin when the focused row gets Enter or Space', async () => {
+    renderRouted()
+    const row = screen.getByTestId('attention-radarr').firstElementChild as HTMLElement
+    fireEvent.keyDown(row, { key: ' ' })
+    expect(await screen.findByText('plugin detail')).toBeDefined()
+    expect(path()).toBe('/plugins/radarr')
+  })
+
+  it('routes the inner action to its own destination, once, not to the plugin', async () => {
+    renderRouted()
+    fireEvent.click(screen.getByRole('link', { name: ROW.action.label }))
+    expect(await screen.findByText('plugin settings')).toBeDefined()
+    expect(path()).toBe('/plugins/radarr/settings')
+
+    fireEvent.click(screen.getByRole('button', { name: 'go back' }))
+    expect(path()).toBe('/')
+  })
+
+  it('routes the name link once, not pushing history twice', async () => {
+    renderRouted()
+    fireEvent.click(screen.getByRole('link', { name: 'radarr' }))
+    expect(await screen.findByText('plugin detail')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'go back' }))
+    expect(path()).toBe('/')
+  })
+
+  it('leaves Enter on an inner link to the link, so the row does not navigate on it', () => {
+    renderRouted()
+    fireEvent.keyDown(screen.getByRole('link', { name: ROW.action.label }), { key: 'Enter' })
+    fireEvent.keyDown(screen.getByRole('link', { name: 'radarr' }), { key: 'Enter' })
+    expect(path()).toBe('/')
   })
 })

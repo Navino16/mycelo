@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { api, ApiError } from '../api/client.ts'
 import { readArray } from '../api/read.ts'
 import { Chip } from '../components/Chip.tsx'
+import { rowLink } from '../components/rowLink.ts'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { Sheet } from '../components/Sheet.tsx'
 import { TONE_CLASSES } from '../components/tone.ts'
@@ -15,6 +16,7 @@ const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_10rem_minmax(0,12rem)_7rem_5rem]'
 
 export function Roles(): React.JSX.Element {
   const t = useT()
+  const navigate = useNavigate()
   const [roles, setRoles] = useState<readonly RoleDto[] | null>(null)
   const [defaultRole, setDefaultRole] = useState<string | undefined>(undefined)
   const [commands, setCommands] = useState<CommandGroups | null>(null)
@@ -148,33 +150,40 @@ export function Roles(): React.JSX.Element {
               // is also the one holding everything, and testing isDefault first made the
               // wildcard-all warning unreachable there.
               const nameTone = patterns.includes('*') ? warn.text : isDefault ? ok.text : ''
+              const to = `/roles/${role.name}`
               return (
-                <li
-                  key={role.name}
-                  data-testid={`role-${role.name}`}
-                  className={`grid items-baseline gap-x-3 gap-y-1 p-3 ${COLUMNS}`}
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link to={`/roles/${role.name}`} className={`font-mono font-medium ${nameTone}`}>
-                      {role.name}
-                    </Link>
-                    {isDefault && <Chip label={t('roles.default')} tone="ok" />}
-                    {role.builtin && <Chip label={t('roles.builtin')} />}
+                // The grid lives on the inner div: a role on the <li> would erase its listitem role.
+                <li key={role.name} data-testid={`role-${role.name}`}>
+                  <div
+                    {...rowLink(navigate, to)}
+                    className={`grid cursor-pointer items-baseline gap-x-3 gap-y-1 p-3 ${COLUMNS}`}
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        to={to}
+                        onClick={(e) => { e.stopPropagation() }}
+                        className={`font-mono font-medium ${nameTone}`}
+                      >
+                        {role.name}
+                      </Link>
+                      {isDefault && <Chip label={t('roles.default')} tone="ok" />}
+                      {role.builtin && <Chip label={t('roles.builtin')} />}
+                    </div>
+                    <span className="text-body text-text/70">
+                      {commands === null ? '' : commandsCell(role)}
+                    </span>
+                    <span className="truncate font-mono text-meta-lg text-text/60">
+                      {wildcards.length === 0 ? '—' : wildcards.join(', ')}
+                    </span>
+                    <span className="text-body text-text/70">
+                      {plural(t, 'roles.holders', role.holders, { count: role.holders })}
+                    </span>
+                    {/* The fifth grid column: delete moved to the editor (2f-R1), freeing it for task 10. */}
+                    <span />
+                    {isDefault && (
+                      <p className="text-body text-text/70 md:col-span-5">{t('roles.defaultLead')}</p>
+                    )}
                   </div>
-                  <span className="text-body text-text/70">
-                    {commands === null ? '' : commandsCell(role)}
-                  </span>
-                  <span className="truncate font-mono text-meta-lg text-text/60">
-                    {wildcards.length === 0 ? '—' : wildcards.join(', ')}
-                  </span>
-                  <span className="text-body text-text/70">
-                    {plural(t, 'roles.holders', role.holders, { count: role.holders })}
-                  </span>
-                  {/* The fifth grid column: delete moved to the editor (2f-R1), freeing it for task 10. */}
-                  <span />
-                  {isDefault && (
-                    <p className="text-body text-text/70 md:col-span-5">{t('roles.defaultLead')}</p>
-                  )}
                 </li>
               )
             })}

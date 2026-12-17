@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { ChromeContext } from '../../src/chrome.tsx'
 import { HealthContext } from '../../src/health.tsx'
 import { I18nProvider } from '../../src/i18n.tsx'
@@ -90,6 +90,37 @@ function renderBrowse(): void {
 
 function offers(count: number): SporeOffer[] {
   return Array.from({ length: count }, (_, i) => ({ name: `spore-${String(i + 1)}`, strain: '1.0.0' }))
+}
+
+function Path(): React.JSX.Element { return <p data-testid="path">{useLocation().pathname}</p> }
+
+/** Detail placeholder with its own back control, to prove a routed click pushes history once. */
+function SporeDetailProbe(): React.JSX.Element {
+  const navigate = useNavigate()
+  return (
+    <div>
+      <p>spore detail</p>
+      <button type="button" onClick={() => { void navigate(-1) }}>go back</button>
+    </div>
+  )
+}
+
+function renderBrowseRouted(): void {
+  render(
+    <I18nProvider>
+      <HealthContext value={HEALTH}>
+        <ChromeContext value={CHROME}>
+          <MemoryRouter initialEntries={['/sources/1']}>
+            <Path />
+            <Routes>
+              <Route path="/sources/:id" element={<BrowseSource />} />
+              <Route path="/sources/:id/spores/:name" element={<SporeDetailProbe />} />
+            </Routes>
+          </MemoryRouter>
+        </ChromeContext>
+      </HealthContext>
+    </I18nProvider>,
+  )
 }
 
 describe('browsing a source', () => {
@@ -300,5 +331,72 @@ describe('a source that answered a refusal, not a silence', () => {
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('not answering')
     expect(screen.getByText('could not read it')).toBeDefined()
+  })
+})
+
+// 2f-R2/2e: "il manque l'action rapide" — the whole row is the target, not just the name.
+/** The navigable element: the <li> keeps its listitem role, the link role sits on its child. */
+async function rowOf(testId: string): Promise<HTMLElement> {
+  return (await screen.findByTestId(testId)).firstElementChild as HTMLElement
+}
+
+describe('an offer row navigates as a whole', () => {
+  it('exposes the row as a keyboard-focusable link target', async () => {
+    serve({ offers: offers(1) })
+    renderBrowseRouted()
+
+    const offer = await rowOf('offer-spore-1')
+    expect(offer.getAttribute('role')).toBe('link')
+    expect(offer.getAttribute('tabindex')).toBe('0')
+  })
+
+  it('routes to the spore detail when the row itself is clicked', async () => {
+    serve({ offers: offers(1) })
+    renderBrowseRouted()
+
+    fireEvent.click(await rowOf('offer-spore-1'))
+    expect(await screen.findByText('spore detail')).toBeDefined()
+    expect(screen.getByTestId('path')).toHaveProperty('textContent', '/sources/1/spores/spore-1')
+  })
+
+  it('routes to the spore detail when the focused row gets Enter', async () => {
+    serve({ offers: offers(2) })
+    renderBrowseRouted()
+
+    fireEvent.keyDown(await rowOf('offer-spore-2'), { key: 'Enter' })
+    expect(await screen.findByText('spore detail')).toBeDefined()
+    expect(screen.getByTestId('path')).toHaveProperty('textContent', '/sources/1/spores/spore-2')
+  })
+
+  // The row's onClick and the name <Link>'s own click handler both fire on a click through
+  // the link; without event.stopPropagation() on the Link this pushes history twice.
+  it('routes the name link to the same place exactly once, not pushing history twice', async () => {
+    serve({ offers: offers(1) })
+    renderBrowseRouted()
+
+    fireEvent.click(await screen.findByRole('link', { name: 'spore-1' }))
+    expect(await screen.findByText('spore detail')).toBeDefined()
+    expect(screen.getByTestId('path')).toHaveProperty('textContent', '/sources/1/spores/spore-1')
+
+    fireEvent.click(screen.getByRole('button', { name: 'go back' }))
+    expect(screen.getByTestId('path')).toHaveProperty('textContent', '/sources/1')
+  })
+
+  it('routes on Space for the focused row', async () => {
+    serve({ offers: offers(1) })
+    renderBrowseRouted()
+
+    fireEvent.keyDown(await rowOf('offer-spore-1'), { key: ' ' })
+    expect(await screen.findByText('spore detail')).toBeDefined()
+  })
+
+  // Enter on a focused inner link is activated natively by the browser; the row's key handler
+  // must not navigate a second time (nor to a second place).
+  it('leaves Enter on the name link to the link, so the row does not navigate on it', async () => {
+    serve({ offers: offers(1) })
+    renderBrowseRouted()
+
+    fireEvent.keyDown(await screen.findByRole('link', { name: 'spore-1' }), { key: 'Enter' })
+    expect(screen.getByTestId('path')).toHaveProperty('textContent', '/sources/1')
   })
 })

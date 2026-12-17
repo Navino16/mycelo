@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { api, ApiError } from '../api/client.ts'
 import { readArray } from '../api/read.ts'
 import { Breadcrumb } from '../components/Breadcrumb.tsx'
+import { rowLink } from '../components/rowLink.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { TONE_CLASSES } from '../components/tone.ts'
@@ -23,6 +24,7 @@ function OfferRow(
   { id, offer, here }: { id: string, offer: SporeOffer, here: PluginDto | null | undefined },
 ): React.JSX.Element {
   const t = useT()
+  const navigate = useNavigate()
   // `undefined` is "the join answered and does not know this name"; `null` is "the join was
   // refused", which must say nothing rather than claim it is not installed.
   const note = here === null
@@ -33,14 +35,19 @@ function OfferRow(
         ? { text: t('browse.update', { strain: here.strain ?? '' }), tone: 'ok' as const }
         : { text: t('browse.installedState', { state: t(`state.${here.state}` as StringKey).toLowerCase() }), tone: 'idle' as const }
 
+  const to = `/sources/${id}/spores/${offer.name}`
+
   return (
-    <li
-      data-testid={`offer-${offer.name}`}
-      className="grid items-baseline gap-x-3 gap-y-1 p-3 md:grid-cols-[minmax(0,2fr)_6rem_minmax(0,2fr)]"
-    >
-      <Link to={`/sources/${id}/spores/${offer.name}`} className="truncate font-mono">{offer.name}</Link>
-      <span className="font-mono text-meta-lg text-text/60">{offer.strain}</span>
-      {note !== null && <span className={`text-body ${TONE_CLASSES[note.tone].text}`}>{note.text}</span>}
+    // The grid lives on the inner div: a role on the <li> would erase its listitem role.
+    <li data-testid={`offer-${offer.name}`}>
+      <div
+        {...rowLink(navigate, to)}
+        className="grid cursor-pointer items-baseline gap-x-3 gap-y-1 p-3 md:grid-cols-[minmax(0,2fr)_6rem_minmax(0,2fr)]"
+      >
+        <Link to={to} onClick={(e) => { e.stopPropagation() }} className="truncate font-mono">{offer.name}</Link>
+        <span className="font-mono text-meta-lg text-text/60">{offer.strain}</span>
+        {note !== null && <span className={`text-body ${TONE_CLASSES[note.tone].text}`}>{note.text}</span>}
+      </div>
     </li>
   )
 }

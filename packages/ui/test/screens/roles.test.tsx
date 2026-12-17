@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { ChromeContext } from '../../src/chrome.tsx'
 import { TONE_CLASSES } from '../../src/components/tone.ts'
 import { HealthContext } from '../../src/health.tsx'
@@ -113,6 +113,37 @@ function renderRoles(): void {
 /** The row for one role, so the default role's name in the accent card is never mistaken for it. */
 function row(name: string): HTMLElement {
   return screen.getByTestId(`role-${name}`)
+}
+
+function Path(): React.JSX.Element { return <p data-testid="path">{useLocation().pathname}</p> }
+
+/** Detail placeholder with its own back control, to prove a routed click pushes history once. */
+function RoleDetailProbe(): React.JSX.Element {
+  const navigate = useNavigate()
+  return (
+    <div>
+      <p>role detail</p>
+      <button type="button" onClick={() => { void navigate(-1) }}>go back</button>
+    </div>
+  )
+}
+
+function renderRolesRouted(): void {
+  render(
+    <I18nProvider>
+      <HealthContext value={HEALTH}>
+        <ChromeContext value={CHROME}>
+          <MemoryRouter initialEntries={['/roles']}>
+            <Path />
+            <Routes>
+              <Route path="/roles" element={<Roles />} />
+              <Route path="/roles/:name" element={<RoleDetailProbe />} />
+            </Routes>
+          </MemoryRouter>
+        </ChromeContext>
+      </HealthContext>
+    </I18nProvider>,
+  )
 }
 
 describe('the roles list', () => {
@@ -345,5 +376,72 @@ describe('the roles list at scale', () => {
 
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
     expect(row('role-3').textContent).toContain('Default role')
+  })
+})
+
+// 2f-R2: the whole row navigates, not just the name — see Graph.tsx's node mark for the shape.
+/** The navigable element: the <li> keeps its listitem role, the link role sits on its child. */
+async function rowOf(testId: string): Promise<HTMLElement> {
+  return (await screen.findByTestId(testId)).firstElementChild as HTMLElement
+}
+
+describe('a role row navigates as a whole', () => {
+  it('exposes the row as a keyboard-focusable link target', async () => {
+    mockApi()
+    renderRolesRouted()
+
+    const owner = await rowOf('role-owner')
+    expect(owner.getAttribute('role')).toBe('link')
+    expect(owner.getAttribute('tabindex')).toBe('0')
+  })
+
+  it('routes to the role detail when the row itself is clicked', async () => {
+    mockApi()
+    renderRolesRouted()
+
+    fireEvent.click(await rowOf('role-owner'))
+    expect(await screen.findByText('role detail')).toBeDefined()
+    expect(screen.getByTestId('path')).toHaveProperty('textContent', '/roles/owner')
+  })
+
+  it('routes to the role detail when the focused row gets Enter', async () => {
+    mockApi()
+    renderRolesRouted()
+
+    fireEvent.keyDown(await rowOf('role-family'), { key: 'Enter' })
+    expect(await screen.findByText('role detail')).toBeDefined()
+    expect(screen.getByTestId('path')).toHaveProperty('textContent', '/roles/family')
+  })
+
+  // The row's onClick and the name <Link>'s own click handler both fire on a click through
+  // the link; without event.stopPropagation() on the Link this pushes history twice.
+  it('routes the name link to the same place exactly once, not pushing history twice', async () => {
+    mockApi()
+    renderRolesRouted()
+
+    fireEvent.click(await screen.findByRole('link', { name: 'owner' }))
+    expect(await screen.findByText('role detail')).toBeDefined()
+    expect(screen.getByTestId('path')).toHaveProperty('textContent', '/roles/owner')
+
+    fireEvent.click(screen.getByRole('button', { name: 'go back' }))
+    expect(screen.getByTestId('path')).toHaveProperty('textContent', '/roles')
+  })
+
+  it('routes on Space for the focused row', async () => {
+    mockApi()
+    renderRolesRouted()
+
+    fireEvent.keyDown(await rowOf('role-owner'), { key: ' ' })
+    expect(await screen.findByText('role detail')).toBeDefined()
+  })
+
+  // Enter on a focused inner link is activated natively by the browser; the row's key handler
+  // must not navigate a second time (nor to a second place).
+  it('leaves Enter on the name link to the link, so the row does not navigate on it', async () => {
+    mockApi()
+    renderRolesRouted()
+
+    fireEvent.keyDown(await screen.findByRole('link', { name: 'owner' }), { key: 'Enter' })
+    expect(screen.getByTestId('path')).toHaveProperty('textContent', '/roles')
   })
 })
