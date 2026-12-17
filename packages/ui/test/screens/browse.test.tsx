@@ -50,6 +50,8 @@ interface Options {
   missing?: boolean
   /** The refusal `/spores` answers with, message included. */
   offersRefusal?: { status: number, message: string }
+  /** The core's own words, carried on the envelope beside the message. */
+  offersDetail?: string
   label?: string
 }
 
@@ -67,7 +69,7 @@ function serve(opts: Options = {}): void {
         return Promise.resolve(json({ error: { code: 'not-found', message } }, status))
       }
       return Promise.resolve(opts.offersFail === true
-        ? json({ error: { message: 'could not read it' } }, 400)
+        ? json({ error: { message: 'could not read it', ...(opts.offersDetail === undefined ? {} : { detail: opts.offersDetail }) } }, 400)
         : json(opts.offers ?? []))
     }
     return Promise.resolve(json(opts.label === undefined ? SOURCE : { ...SOURCE, label: opts.label }))
@@ -331,6 +333,31 @@ describe('a source that answered a refusal, not a silence', () => {
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('not answering')
     expect(screen.getByText('could not read it')).toBeDefined()
+  })
+})
+
+describe('the detail the core attached to an unreachable source', () => {
+  const DETAIL = 'the rate limit is exhausted, resetting at 14:35:39; a token on this source raises it from 60 to 5000 requests an hour'
+
+  it('renders it beneath the designed sentence and the message', async () => {
+    serve({ offersFail: true, offersDetail: DETAIL })
+    renderBrowse()
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('not answering')
+    expect(within(alert).getByText('could not read it')).toBeDefined()
+    const detail = within(alert).getByText(DETAIL)
+    expect(detail.className.split(/\s+/)).toContain('font-mono')
+  })
+
+  it('renders no empty element when there is no detail', async () => {
+    serve({ offersFail: true })
+    renderBrowse()
+
+    const alert = await screen.findByRole('alert')
+    await within(alert).findByText('could not read it')
+    expect(alert.querySelectorAll('p')).toHaveLength(2)
+    expect([...alert.querySelectorAll('p')].every((p) => (p.textContent ?? '') !== '')).toBe(true)
   })
 })
 

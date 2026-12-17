@@ -49,6 +49,8 @@ interface Options {
   /** Spore counts per source id; a missing id makes that source's listing refuse. */
   catalogues?: Record<number, number>
   patchRefusal?: string
+  /** The `detail` an unreachable source's listing refusal carries. */
+  detail?: string
 }
 
 /**
@@ -69,7 +71,7 @@ function mockApi(initial: readonly SourceDto[], opts: Options = {}): { calls: Ca
     if (method === 'GET' && spores !== null) {
       const count = opts.catalogues?.[Number(spores[1])]
       return Promise.resolve(count === undefined
-        ? json({ error: { message: 'could not be read' } }, 400)
+        ? json({ error: { message: 'could not be read', ...(opts.detail === undefined ? {} : { detail: opts.detail }) } }, 400)
         : json(offers(count)))
     }
 
@@ -203,6 +205,26 @@ describe('the sources list', () => {
 
     await waitFor(() => { expect(screen.getByText('1 registry · 1 spores visible')).toBeDefined() })
     expect(within(screen.getByTestId('source-1')).getByText('1 spore')).toBeDefined()
+  })
+
+  it('shows the detail the core gave for the source that cannot answer, on its own row', async () => {
+    const detail = 'the rate limit is exhausted, resetting at 14:35:39; a token on this source raises it from 60 to 5000 requests an hour'
+    mockApi([OFFICIAL, THIRD_PARTY], { catalogues: { 1: 61 }, detail })
+    renderSources()
+
+    expect(await within(await screen.findByTestId('source-2')).findByText(detail)).toBeDefined()
+    expect(within(screen.getByTestId('source-1')).queryByText(detail)).toBeNull()
+    expect(screen.getByText(/An unreachable source blocks installing/)).toBeDefined()
+  })
+
+  it('renders nothing in the catalogue cell when the refusal has no detail', async () => {
+    mockApi([OFFICIAL, THIRD_PARTY], { catalogues: { 1: 61 } })
+    renderSources()
+
+    await waitFor(() => { expect(within(screen.getByTestId('source-1')).getByText('61 spores')).toBeDefined() })
+    const row = screen.getByTestId('source-2')
+    expect(row.children[3]?.childElementCount).toBe(0)
+    expect(row.children[3]?.textContent).toBe('')
   })
 
   it('says what an unreachable source does and does not block', async () => {

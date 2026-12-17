@@ -90,8 +90,8 @@ function SourceForm(
 }
 
 function SourceRow(
-  { source, spores, onEdit }: {
-    source: SourceDto, spores: number | undefined, onEdit: () => void,
+  { source, spores, detail, onEdit }: {
+    source: SourceDto, spores: number | undefined, detail: string | undefined, onEdit: () => void,
   },
 ): React.JSX.Element {
   const t = useT()
@@ -130,7 +130,7 @@ function SourceRow(
         {!browsable
           ? t('sources.localNote')
           : spores === undefined
-            ? ''
+            ? detail !== undefined && <span className={`font-mono ${TONE_CLASSES.warn.text}`}>{detail}</span>
             : plural(t, 'sources.catalogue', spores, { count: spores })}
       </span>
       <button
@@ -151,6 +151,7 @@ export function Sources(): React.JSX.Element {
   const [sources, setSources] = useState<readonly SourceDto[] | null>(null)
   const [error, setError] = useState(false)
   const [counts, setCounts] = useState<Record<number, number>>({})
+  const [details, setDetails] = useState<Record<number, string>>({})
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<SourceDto | null>(null)
   const [draft, setDraft] = useState<Draft>(BLANK)
@@ -159,7 +160,13 @@ export function Sources(): React.JSX.Element {
   function count(id: number): void {
     api.get<readonly SporeOffer[]>(`/api/sources/${String(id)}/spores`).then(
       (offers) => { setCounts((prev) => ({ ...prev, [id]: (readArray<SporeOffer>(offers) ?? []).length })) },
-      () => { /* an unreachable source shows no count and raises no error */ },
+      (e: unknown) => {
+        // An unreachable source shows no count and raises no alert, only the core's own words on its row.
+        if (e instanceof ApiError && typeof e.detail === 'string') {
+          const detail = e.detail
+          setDetails((prev) => ({ ...prev, [id]: detail }))
+        }
+      },
     )
   }
 
@@ -272,6 +279,7 @@ export function Sources(): React.JSX.Element {
                   key={source.id}
                   source={source}
                   spores={counts[source.id]}
+                  detail={details[source.id]}
                   onEdit={() => { openEdit(source) }}
                 />
               ))}

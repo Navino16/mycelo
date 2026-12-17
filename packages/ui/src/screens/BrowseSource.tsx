@@ -62,7 +62,7 @@ export function BrowseSource(): React.JSX.Element {
   // A 404 means the source answered and holds nothing to browse — a `local` driver says so in
   // a sentence — so only anything else is an unreachable source, whose own words go beneath
   // the design's sentence rather than replacing it.
-  const [offersError, setOffersError] = useState<{ unreachable: boolean, message?: string } | null>(null)
+  const [offersError, setOffersError] = useState<{ unreachable: boolean, message?: string, detail?: string } | null>(null)
   const [term, setTerm] = useState('')
   const [shown, setShown] = useState(PER_PAGE)
 
@@ -76,7 +76,12 @@ export function BrowseSource(): React.JSX.Element {
       (e: unknown) => {
         const message = e instanceof ApiError ? e.message : undefined
         const answered = e instanceof ApiError && e.status === 404
-        setOffersError({ unreachable: !answered, ...(message === undefined ? {} : { message }) })
+        const detail = e instanceof ApiError && typeof e.detail === 'string' ? e.detail : undefined
+        setOffersError({
+          unreachable: !answered,
+          ...(message === undefined ? {} : { message }),
+          ...(detail === undefined ? {} : { detail }),
+        })
       },
     )
     api.get<PluginGroups>('/api/plugins').then((v) => { setGroups(v) }, () => { setGroups(null) })
@@ -117,6 +122,9 @@ export function BrowseSource(): React.JSX.Element {
           </p>
           {offersError.unreachable && offersError.message !== undefined && (
             <p className="font-mono text-body text-text/70">{offersError.message}</p>
+          )}
+          {offersError.detail !== undefined && (
+            <p className={`font-mono text-body ${TONE_CLASSES.warn.text}`}>{offersError.detail}</p>
           )}
         </div>
       )}
