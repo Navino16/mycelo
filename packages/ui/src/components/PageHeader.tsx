@@ -6,10 +6,12 @@ import { ThemeToggle } from '../shell/ThemeToggle.tsx'
 /**
  * `actions` may hold stateful content (Overview's `Search`), so it renders once and is
  * repositioned per breakpoint with `order`/`w-full`, rather than duplicated into two blocks.
+ * `beside` qualifies the title (a badge, a count) and stays outside the `<h1>`'s accessible name.
  */
 export function PageHeader(
-  { title, subtitle, actions }: {
+  { title, beside, subtitle, actions }: {
     title: React.ReactNode
+    beside?: React.ReactNode
     subtitle?: React.ReactNode
     actions?: React.ReactNode
   },
@@ -18,31 +20,41 @@ export function PageHeader(
 
   return (
     <header className="flex flex-wrap items-center gap-3">
-      {/* min-w-0: the h1 is the flex item a long unbroken title (BrowseSource's path) must be
-          able to shrink below its own content size to wrap rather than overflow (row 14). */}
-      <h1 className="order-1 min-w-0 text-page font-semibold">{title}</h1>
+      {/* flex-1 below md keeps the pill on the title's row however long the title is; min-w-0
+          lets a long unbroken title (BrowseSource's path) wrap rather than overflow (row 14). */}
+      <div
+        data-testid="pageheader-title"
+        className="order-1 flex min-w-0 flex-1 flex-wrap items-baseline gap-3 md:flex-initial"
+      >
+        <h1 className="min-w-0 text-page font-semibold">{title}</h1>
+        {beside}
+      </div>
 
       {actions !== undefined && (
         <div
           data-testid="pageheader-actions"
-          className="order-4 flex w-full items-center md:order-2 md:w-auto md:flex-1 md:justify-center"
+          className="order-5 flex w-full items-center md:order-2 md:w-auto md:flex-1 md:justify-end"
         >
           {actions}
         </div>
       )}
 
-      <div className="order-2 ml-auto flex items-center gap-3 md:order-3">
-        <div data-testid="pageheader-mobile-controls" className="flex items-center gap-2 md:hidden">
-          <LanguageSwitch />
-          <ThemeToggle />
-        </div>
+      <div data-testid="pageheader-pill" className="order-2 ml-auto md:order-3">
         <HealthPill plugins={counts?.plugins} />
+      </div>
+
+      <div
+        data-testid="pageheader-mobile-controls"
+        className="order-3 flex w-full items-center justify-end gap-2 md:hidden"
+      >
+        <LanguageSwitch />
+        <ThemeToggle />
       </div>
 
       {/* No width gate: a caller whose subtitle duplicates something the sidebar foot already
           shows (Overview's uptime) gates it itself, rather than every caller losing the line. */}
       {subtitle !== undefined && (
-        <p className="order-3 w-full text-body text-text/70">{subtitle}</p>
+        <p className="order-4 w-full text-body text-text/70">{subtitle}</p>
       )}
     </header>
   )

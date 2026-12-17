@@ -302,6 +302,22 @@ describe('the never-reviewed banner', () => {
     expect(screen.queryByTestId('never-reviewed')).toBeNull()
   })
 
+  // 2i-desktop draws the chip beside the name; the button stays in the actions slot.
+  it('puts the never-reviewed chip beside the name, and the button in the actions', async () => {
+    mockApi({
+      person: { ...UNREVIEWED, reviewed: false },
+      config: { prefix: '!', defaultLocale: 'en' },
+    })
+    renderDetail()
+
+    const button = await screen.findByRole('button', { name: 'Mark as reviewed' })
+    const chip = screen.getByText('Never reviewed')
+    const heading = screen.getByRole('heading', { level: 1, name: 'Zelda' })
+    expect(heading.contains(chip)).toBe(false)
+    expect(chip.closest('[data-testid="pageheader-title"]')).toBe(heading.parentElement)
+    expect(button.closest('[data-testid="pageheader-actions"]')).not.toBeNull()
+  })
+
   it('is absent for a reviewed person', async () => {
     mockApi({ person: TWO_ROLES })
     renderDetail()

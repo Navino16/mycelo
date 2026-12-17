@@ -15,7 +15,7 @@ const HEALTHY: RuntimeHealth = {
 const CHROME: ChromeValue = { substrate: null, counts: { plugins: 4 }, host: '' }
 
 function renderHeader(
-  props: { title?: ReactNode, subtitle?: ReactNode, actions?: ReactNode } = {},
+  props: { title?: ReactNode, beside?: ReactNode, subtitle?: ReactNode, actions?: ReactNode } = {},
   chrome: ChromeValue = CHROME,
 ): void {
   render(
@@ -82,5 +82,44 @@ describe('PageHeader', () => {
 
     const subtitle = screen.getByText('up 14d 03h')
     expect(subtitle.className.split(/\s+/)).not.toContain('md:hidden')
+  })
+
+  // 2c, 1c, 2g and 2i draw the qualifier on the title's row: beside the h1, never inside it.
+  it('renders the qualifier beside the h1, outside its accessible name', () => {
+    renderHeader({ title: 'vault', beside: <span>Dormant</span> })
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'vault' })
+    const badge = screen.getByText('Dormant')
+    expect(heading.contains(badge)).toBe(false)
+    expect(heading.parentElement).toBe(screen.getByTestId('pageheader-title'))
+    expect(badge.parentElement).toBe(screen.getByTestId('pageheader-title'))
+  })
+
+  // Every desktop artboard puts the actions against the pill at the right edge (1a, 1b, 2d, 2f).
+  it('right-aligns the actions above md', () => {
+    renderHeader({ actions: <button type="button">Search</button> })
+
+    const tokens = screen.getByTestId('pageheader-actions').className.split(/\s+/)
+    expect(tokens).toContain('md:justify-end')
+    expect(tokens).not.toContain('md:justify-center')
+  })
+
+  // 1a-mobile and 2f-mobile: title and pill on the first row, so the pill is its own flex item
+  // next to the title and only the full-width controls row wraps. `order` never moves the DOM,
+  // so the order is read off the tokens.
+  it('puts the pill on the title row below md and the controls on a row of their own', () => {
+    renderHeader({ subtitle: 'up 14d 03h', actions: <button type="button">Search</button> })
+
+    expect(screen.getByRole('status').closest('[data-testid="pageheader-mobile-controls"]')).toBeNull()
+    const expected: [HTMLElement, string[]][] = [
+      [screen.getByTestId('pageheader-title'), ['order-1', 'flex-1']],
+      [screen.getByTestId('pageheader-pill'), ['order-2', 'ml-auto']],
+      [screen.getByTestId('pageheader-mobile-controls'), ['order-3', 'w-full']],
+      [screen.getByText('up 14d 03h'), ['order-4']],
+      [screen.getByTestId('pageheader-actions'), ['order-5', 'md:order-2']],
+    ]
+    for (const [element, tokens] of expected) {
+      for (const token of tokens) expect(element.className.split(/\s+/)).toContain(token)
+    }
   })
 })

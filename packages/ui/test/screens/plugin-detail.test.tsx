@@ -208,6 +208,17 @@ describe('the dormant plugin detail, as 1c draws it', () => {
     expect(badge.getAttribute('data-tone')).toBe('warn')
   })
 
+  // 1c-desktop draws the badge beside the name, on the title row (whole-branch review I2).
+  it('puts the badge beside the title, outside the heading', async () => {
+    serve(DORMANT)
+    renderDetail()
+
+    const badge = await screen.findByText('Dormant')
+    const heading = screen.getByRole('heading', { level: 1, name: 'radarr' })
+    expect(heading.contains(badge)).toBe(false)
+    expect(badge.closest('[data-testid="pageheader-title"]')).toBe(heading.parentElement)
+  })
+
   // R3, design note 1c: "Dormant never appears without a literal cause line next to it."
   it('names the literal cause wherever the word Dormant appears', async () => {
     serve(DORMANT)

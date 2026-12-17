@@ -808,6 +808,18 @@ describe("the generated form's page frame", () => {
     expect(screen.getByRole('button', { name: 'Configuration' }).getAttribute('aria-pressed')).toBe('true')
   })
 
+  // 2c draws the state badge 12 px from the name, not at the far end of the actions slot.
+  it('puts the state badge beside the title, outside the heading', async () => {
+    mockVault({ settings: { url: 'http://x', token: '\u2022\u2022\u2022\u2022' } })
+    renderSettings()
+
+    const badge = await screen.findByText('Germinated')
+    const heading = screen.getByRole('heading', { level: 1, name: 'vault' })
+    expect(heading.contains(badge)).toBe(false)
+    expect(badge.closest('[data-testid="pageheader-title"]')).toBe(heading.parentElement)
+    expect(badge.closest('[data-testid="pageheader-actions"]')).toBeNull()
+  })
+
   // Each sibling names its own panel: three links to the bare detail route all landed on
   // Diagnosis, and the count on the Commands tab makes the promise explicit.
   it('sends the Diagnosis tab to the diagnosis panel', async () => {

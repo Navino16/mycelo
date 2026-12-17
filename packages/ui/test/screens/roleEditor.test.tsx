@@ -641,6 +641,17 @@ describe('the editor header', () => {
     expect(await screen.findByText('9 people hold this role')).toBeDefined()
   })
 
+  // 2g draws the count on the title's baseline, not on a subtitle row of its own.
+  it('puts the holder count beside the title, outside the heading', async () => {
+    mockApi({ commands: editorCommands(), holders: 9 })
+    renderEditor()
+
+    const count = await screen.findByText('9 people hold this role')
+    const heading = screen.getByRole('heading', { level: 1, name: 'family' })
+    expect(heading.contains(count)).toBe(false)
+    expect(count.closest('[data-testid="pageheader-title"]')).toBe(heading.parentElement)
+  })
+
   it('says one person, not 1 people, when a single holder has the role', async () => {
     mockApi({ commands: editorCommands(), holders: 1 })
     renderEditor()

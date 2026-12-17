@@ -268,7 +268,11 @@ export function RoleEditor(): React.JSX.Element {
       <Breadcrumb trail={[{ label: t('roles.title'), to: '/roles' }]} />
       <PageHeader
         title={<span className="font-mono">{name}</span>}
-        subtitle={role === null ? undefined : plural(t, 'role.holders', role.holders, { count: role.holders })}
+        beside={role === null ? undefined : (
+          <span className="text-meta-lg text-text/60">
+            {plural(t, 'role.holders', role.holders, { count: role.holders })}
+          </span>
+        )}
         actions={role === null ? undefined : (
           <div className="flex flex-wrap items-center gap-2">
             {/* Withheld while /api/commands is unknown: `0 / 0` is a count nobody confirmed. */}

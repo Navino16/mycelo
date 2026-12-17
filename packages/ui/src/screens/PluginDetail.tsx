@@ -99,6 +99,7 @@ export function PluginDetail(): React.JSX.Element {
 
       <PageHeader
         title={<span className="font-mono">{plugin.name}</span>}
+        beside={<StateBadge state={fault?.state ?? plugin.state} />}
         actions={health?.mode !== 'degraded' && !plugin.enabled ? undefined : (
           <div className="flex flex-wrap gap-2">
             {/* Only while degraded: api/routes/health.ts refuses the retry otherwise, so the
@@ -128,7 +129,6 @@ export function PluginDetail(): React.JSX.Element {
       />
 
       <div className="space-y-2">
-        <StateBadge state={fault?.state ?? plugin.state} />
         {fault?.detail !== undefined && (
           <p className={`font-mono text-body ${TONE_CLASSES.warn.text}`}>{fault.detail}</p>
         )}
