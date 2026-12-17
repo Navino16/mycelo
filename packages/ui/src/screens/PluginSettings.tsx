@@ -158,7 +158,7 @@ function metaLine(formContext: unknown, id: string): string | undefined {
 
 /**
  * The shadcn field template plus 2c's meta line. Mirrors the vendor's structure, including
- * the additional-properties wrapper and the checkbox exception that owns its own label.
+ * the additional-properties wrapper.
  */
 function FieldTemplate(props: FieldTemplateProps<Settings>): React.JSX.Element {
   const t = useT()
