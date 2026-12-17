@@ -1429,6 +1429,16 @@ describe('an attention row navigates as a whole', () => {
     expect(path()).toBe('/')
   })
 
+  it('words a dormant plugin as Dormant, not as an unreachable system', () => {
+    render(
+      <I18nProvider>
+        <MemoryRouter><AttentionTable rows={[{ ...ROW, state: 'dormant' }]} /></MemoryRouter>
+      </I18nProvider>,
+    )
+    expect(screen.getByText('Dormant')).toBeDefined()
+    expect(screen.queryByText('Unreachable')).toBeNull()
+  })
+
   it('ignores any other key on the row', () => {
     renderRouted()
     const row = screen.getByTestId('attention-radarr').firstElementChild as HTMLElement

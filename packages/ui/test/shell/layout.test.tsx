@@ -62,4 +62,12 @@ describe('the shell body clears the phone nav bar', () => {
     expect(tokens).toContain('pb-24')
     expect(tokens).toContain('md:pb-4')
   })
+
+  it('lets the main region shrink inside a column wrapper', async () => {
+    await renderAt('/plugins')
+    const main = document.querySelector('main')
+
+    expect(main?.className.split(/\s+/)).toContain('min-w-0')
+    expect(main?.parentElement?.className.split(/\s+/)).toContain('flex-col')
+  })
 })

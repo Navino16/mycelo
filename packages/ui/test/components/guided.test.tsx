@@ -54,6 +54,25 @@ describe('the guided empty substrate', () => {
     expect(screen.getByText(/A source is a git registry of plugins/)).toBeDefined()
   })
 
+  it('sends each call to action to its screen', () => {
+    renderGuided({ sources: 0, channels: 0, customRoles: 0 })
+
+    expect(screen.getByRole('link', { name: 'Add the default registry' }).getAttribute('href')).toBe('/sources')
+    expect(screen.getByRole('link', { name: 'Browse channels' }).getAttribute('href')).toBe('/sources')
+    expect(screen.getByRole('link', { name: 'Create the default role' }).getAttribute('href')).toBe('/roles')
+  })
+
+  it('accents only the first card and its call to action', () => {
+    renderGuided({ sources: 0, channels: 0, customRoles: 0 })
+
+    const cards = screen.getAllByRole('listitem').map((li) => li.className.split(/\s+/))
+    const ctas = screen.getAllByRole('link').map((a) => a.className.split(/\s+/))
+    expect(cards.map((c) => c.includes('border-accent'))).toEqual([true, false, false])
+    expect(cards.map((c) => c.includes('border-line'))).toEqual([false, true, true])
+    expect(ctas.map((c) => c.includes('bg-accent'))).toEqual([true, false, false])
+    expect(ctas.map((c) => c.includes('border-line'))).toEqual([false, true, true])
+  })
+
   it('numbers the three cards 1, 2, 3', () => {
     renderGuided({ sources: 0, channels: 0, customRoles: 0 })
 
