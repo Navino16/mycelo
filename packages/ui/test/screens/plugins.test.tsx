@@ -120,6 +120,46 @@ describe('the plugins list', () => {
     expect(badge.className).toContain('text-idle')
   })
 
+  describe('the section counter', () => {
+    const p = (name: string, kind: PluginDto['kind'], state: PluginDto['state']): PluginDto =>
+      ({ name, kind, commands: [], state, enabled: state !== 'disabled', scopes: [] })
+    const MIXED: PluginGroups = {
+      hypha: [p('a', 'hypha', 'germinated'), p('b', 'hypha', 'germinated')],
+      rhiza: [p('c', 'rhiza', 'germinated'), { ...p('d', 'rhiza', 'dormant'), reason: 'x' }],
+      enzyme: [p('e', 'enzyme', 'germinated'), p('f', 'enzyme', 'disabled')],
+      inhibitor: [],
+      unknown: [],
+    }
+    const counter = async (kind: string): Promise<string> => {
+      const section = await screen.findByTestId(`kind-section-${kind}`)
+      return within(section).getByRole('button').textContent
+    }
+
+    it('claims all germinated only where every plugin is, and counts a disabled one apart', async () => {
+      serve(MIXED)
+      renderPlugins()
+
+      expect(await counter('hypha')).toContain('2 · all germinated')
+      expect(await counter('rhiza')).toContain('2 · 1 dormant')
+      expect(await counter('enzyme')).toContain('2 · 1 disabled')
+      expect(await counter('enzyme')).not.toContain('all germinated')
+    })
+
+    it('says so in French, where the bug was reported', async () => {
+      globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+      try {
+        serve(MIXED)
+        renderPlugins()
+
+        expect(await counter('hypha')).toContain('2 · tous germés')
+        expect(await counter('enzyme')).toContain('2 · 1 désactivé')
+        expect(await counter('enzyme')).not.toContain('tous germés')
+      } finally {
+        globalThis.localStorage?.removeItem('mycelo.locale')
+      }
+    })
+  })
+
   it('names the empty message inside the kind that has nothing, not just anywhere on screen', async () => {
     serve(GROUPS)
     renderPlugins()

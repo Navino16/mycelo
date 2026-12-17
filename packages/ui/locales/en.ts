@@ -30,6 +30,8 @@ export const en = {
   'kind.unknown.lead': 'installed, but their manifest did not parse',
   'kind.meta': '{count} · {dormant} dormant',
   'kind.metaOne': '{count} · {dormant} dormant',
+  'kind.metaDisabled': '{count} · {disabled} disabled',
+  'kind.metaDisabledOne': '{count} · {disabled} disabled',
   'kind.metaAllWell': '{count} · all germinated',
   'state.germinated': 'Germinated',
   'state.dormant': 'Dormant',
