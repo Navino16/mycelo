@@ -185,13 +185,15 @@ describe('a person', () => {
   it('shows the first-seen date, labelled and formatted in the active locale', async () => {
     mockApi()
     renderDetail()
-    expect(await screen.findByText(/First seen · Mar 4, 2026/)).toBeDefined()
+    const date = (locale: string): string =>
+      new Date(UNREVIEWED.firstSeen).toLocaleDateString(locale, { dateStyle: 'medium' })
+    expect(await screen.findByText(`First seen: ${date('en')}`)).toBeDefined()
     cleanup()
 
     globalThis.localStorage?.setItem('mycelo.locale', 'fr')
     try {
       renderDetail()
-      expect(await screen.findByText(/Vu pour la première fois · 4 mars 2026/)).toBeDefined()
+      expect(await screen.findByText(`Vu pour la première fois le ${date('fr')}`)).toBeDefined()
     } finally {
       globalThis.localStorage?.removeItem('mycelo.locale')
     }

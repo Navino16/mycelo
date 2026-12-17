@@ -6,12 +6,12 @@ import type {
   FormSchema as SeptumFormSchema,
   HealthStatus as SeptumHealthStatus,
   InoculateOutcome as SeptumInoculateOutcome,
-  Principal,
   RoleInfo,
   SporangiumSource,
 } from '@mycelo/septum'
 import type { ConfigDto as CoreConfigDto } from '../../../core/dist/api/routes/config.js'
 import type { RuntimeHealthDto as CoreRuntimeHealthDto } from '../../../core/dist/api/routes/health.js'
+import type { PersonDto as CorePersonDto } from '../../../core/dist/api/routes/people.js'
 import type { PluginDto as CorePluginDto } from '../../../core/dist/api/routes/plugins.js'
 import type { SubstrateDto as CoreSubstrateDto } from '../../../core/dist/api/routes/substrate.js'
 import type {
@@ -56,8 +56,7 @@ export type PinInoculateOutcome = Expect<Equal<InoculateOutcome,
   Flatten<Omit<SeptumInoculateOutcome, 'warnings'> & { warnings: readonly string[] }>
 >>
 
-// people.ts's own PersonDto (Principal + reviewed + firstSeen) is not exported; reconstructed here.
-export type PinPersonDto = Expect<Equal<PersonDto, Flatten<Principal & { reviewed: boolean, firstSeen: string }>>>
+export type PinPersonDto = Expect<Equal<PersonDto, Flatten<CorePersonDto>>>
 
 export type PinSourceDto = Expect<Equal<SourceDto, SporangiumSource>>
 

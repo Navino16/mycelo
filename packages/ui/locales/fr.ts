@@ -355,7 +355,7 @@ export const fr: Record<StringKey, string> = {
   'people.next': 'Suivant',
   'people.page': 'Page {page} / {pages}',
   'person.identities': 'Identit\u00e9s',
-  'person.firstSeen': 'Vu pour la premi\u00e8re fois',
+  'person.firstSeen': 'Vu pour la premi\u00e8re fois le {date}',
   'person.roles': 'R\u00f4les',
   'person.markReviewed': 'Marquer comme v\u00e9rifi\u00e9e',
   'person.displayName': 'Nom',

@@ -351,7 +351,7 @@ export const en = {
   'people.page': 'Page {page} / {pages}',
   'person.identities': 'Identities',
   'person.roles': 'Roles',
-  'person.firstSeen': 'First seen',
+  'person.firstSeen': 'First seen: {date}',
   'person.markReviewed': 'Mark as reviewed',
   'person.displayName': 'Name',
   'person.addRole': 'Add a role',

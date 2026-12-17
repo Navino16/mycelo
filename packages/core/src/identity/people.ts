@@ -74,8 +74,10 @@ export function isReviewed(db: Db, id: string): boolean {
 }
 
 /** No septum counterpart, like `isReviewed`: `Principal` carries no creation instant. */
-export function firstSeenAt(db: Db, id: string): Date | undefined {
-  return db.select({ createdAt: principal.createdAt }).from(principal).where(eq(principal.id, id)).get()?.createdAt
+export function firstSeenAt(db: Db, id: string): Date {
+  const row = db.select({ createdAt: principal.createdAt }).from(principal).where(eq(principal.id, id)).get()
+  if (row === undefined) throw new Error(`principal '${id}' vanished mid-request`)
+  return row.createdAt
 }
 
 export function setDisplayName(db: Db, id: string, displayName: string): void {

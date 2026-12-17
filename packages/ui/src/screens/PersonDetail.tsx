@@ -189,7 +189,7 @@ export function PersonDetail(): React.JSX.Element {
                 ))}
               </ul>
               <p className="text-meta-lg text-text/60">
-                {t('person.firstSeen')} · {new Date(person.firstSeen).toLocaleDateString(locale, { dateStyle: 'medium' })}
+                {t('person.firstSeen', { date: new Date(person.firstSeen).toLocaleDateString(locale, { dateStyle: 'medium' }) })}
               </p>
               <p className="text-meta-lg text-text/60">{t('person.mergeManual')}</p>
             </section>
