@@ -49,7 +49,7 @@
     "access": "public"
   },
   "dependencies": {
-    "intl-messageformat": "^11.2.13",
+    "intl-messageformat": "^12.2.1",
     "zod": "^4.4.3"
   }
 }
