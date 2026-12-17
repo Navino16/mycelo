@@ -1,5 +1,18 @@
 # @mycelo/septum
 
+## 1.0.1
+
+### Fixed
+- `parseVersion('')` returns `null`, so `satisfies('', range)` is `false` for every range. It used
+  to read an empty version as `0.0.0`, copying a quirk of Bun 1.4.0's `Bun.semver` that Bun 1.4.5
+  no longer has; the differential test against `Bun.semver` agrees again under 1.4.5.
+
+### Changed
+- `intl-messageformat` moves from `^11.2.13` to `^12.2.1`. Septum's own types do not expose it, so
+  nothing in this package's API changes. Version 12 renders every catalogue of the Mycelo project
+  exactly as 11.2.14 did (559 messages compared, under Node and Bun), and the conformance kit still
+  refuses a catalogue key that does not compile.
+
 ## 1.0.0
 
 ### Added
