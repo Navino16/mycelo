@@ -434,6 +434,32 @@ describe('the generated settings form', () => {
     expect(screen.queryByText('Something went wrong')).toBeNull()
   })
 
+  // The message belongs to the input column of its own field's row, beside the control, and
+  // not to the label column nor to another field's row.
+  it('places the field message in the input column of its own row', async () => {
+    mockVault({
+      schema: URL_AND_LABEL,
+      settings: { url: 'http://x', label: 'a' },
+      putResult: {
+        status: 400,
+        body: { error: { message: 'refused', detail: [{ key: 'url', messages: ['must start with http://'] }] } },
+      },
+    })
+    renderSettings()
+
+    await waitFor(() => { expect(screen.getByLabelText('URL')).toBeDefined() })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const message = await screen.findByText('must start with http://')
+    const row = screen.getByLabelText('URL').closest<HTMLElement>('[data-testid="field-row"]')
+    expect(row).not.toBeNull()
+    const [labelColumn, inputColumn] = Array.from(row?.children ?? [])
+    expect(inputColumn?.contains(message)).toBe(true)
+    expect(labelColumn?.contains(message)).toBe(false)
+    const other = screen.getByLabelText('Label').closest<HTMLElement>('[data-testid="field-row"]')
+    expect(within(other as HTMLElement).queryByText('must start with http://')).toBeNull()
+  })
+
   // Task 12: the server now sends whole sentences, so there is no message-less case of its
   // own any more. What can still cross the wire malformed is a non-string entry in `messages`
   // (a proxy, a version skew) — the filter must drop it, not render it literally.

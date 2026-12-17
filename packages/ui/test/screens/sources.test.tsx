@@ -323,6 +323,29 @@ describe("the sources list's header and phone template", () => {
     const locationClasses = location.className.split(/\s+/)
     expect(locationClasses).toContain('col-span-2')
     expect(locationClasses).toContain('md:col-span-1')
+    expect(locationClasses).toContain('order-2')
+    expect(locationClasses).toContain('md:order-none')
+
+    // Every sibling after the pill spans both columns: the catalogue cell and the edit button
+    // too, not only the first one.
+    const catalogue = within(row).getByText('61 spores').className.split(/\s+/)
+    const edit = within(row).getByRole('button', { name: 'Edit' }).className.split(/\s+/)
+    for (const classes of [catalogue, edit]) {
+      expect(classes).toContain('col-span-2')
+      expect(classes).toContain('md:col-span-1')
+    }
+  })
+
+  // 'Source' and 'Catalogue' read the same in both languages; 'Git URL' and 'Trust' do not.
+  it('renders the four column headings in French', async () => {
+    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+    try {
+      mockApi([OFFICIAL], { catalogues: { 1: 61 } })
+      renderSources()
+
+      const header = await screen.findByTestId('sources-header')
+      expect(Array.from(header.children, (c) => c.textContent)).toEqual(['Source', 'URL git', 'Confiance', 'Catalogue', ''])
+    } finally { globalThis.localStorage?.removeItem('mycelo.locale') }
   })
 })
 

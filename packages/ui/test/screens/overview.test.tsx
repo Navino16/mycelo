@@ -1261,8 +1261,16 @@ describe("the attention table's phone template", () => {
     const chevrons = screen.getAllByTestId('attention-chevron')
     expect(chevrons).toHaveLength(rows.length)
     for (const chevron of chevrons) {
-      expect(chevron.className).toContain('md:hidden')
+      expect(chevron.className.split(/\s+/)).toContain('md:hidden')
     }
+  })
+
+  // The gutter keeps the phone row's text clear of the chevron; the desktop grid resets it.
+  it('reserves a gutter for the chevron on a phone and resets it at md', () => {
+    render(<I18nProvider><MemoryRouter><AttentionTable rows={ROWS} /></MemoryRouter></I18nProvider>)
+    const tokens = screen.getByTestId(`attention-${RADARR_ROW.name}`).firstElementChild?.className.split(/\s+/) ?? []
+    expect(tokens).toContain('pr-9')
+    expect(tokens).toContain('md:pr-4')
   })
 
   // Row 29: the artboard's phone line order is name / reason / state, not the built name / state /

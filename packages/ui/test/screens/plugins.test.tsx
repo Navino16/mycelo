@@ -720,7 +720,16 @@ describe("a plugin row's phone template", () => {
     expect(chevron).toBeDefined()
     // The desktop grid draws its own state/strain columns; the chevron belongs to the phone
     // template only.
-    expect(chevron.className).toContain('md:hidden')
+    expect(chevron.className.split(/\s+/)).toContain('md:hidden')
+  })
+
+  // The chevron sits in the right padding the row reserves on a phone; the desktop grid needs
+  // that gutter reset at md or its last column moves.
+  it('reserves a gutter for the chevron on a phone and resets it at md', () => {
+    renderRow()
+    const tokens = screen.getByTestId('plugin-name').closest('li')?.className.split(/\s+/) ?? []
+    expect(tokens).toContain('pr-8')
+    expect(tokens).toContain('md:pr-3')
   })
 
   it('hides the state badge on a phone when the note already carries the tone', () => {
