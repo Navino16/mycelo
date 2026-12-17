@@ -259,6 +259,15 @@ describe('the spore detail screen', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  // PageHeader's <header> is the page's one banner; the description block carries no heading.
+  it('renders one header, the page header', async () => {
+    serve()
+    renderDetail()
+
+    await waitFor(() => { expect(screen.getByText('enzyme-welcome')).toBeDefined() })
+    expect(screen.getAllByRole('banner')).toHaveLength(1)
+  })
+
   it('leads with the trail back to the source and its kind', async () => {
     serve()
     renderDetail()

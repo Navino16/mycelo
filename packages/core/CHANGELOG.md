@@ -12,7 +12,7 @@ First release of the core. It is tagged and released on GitHub, not published to
   phone; on desktop those controls move to the sidebar foot.
 - A role holding every right shows as a fraction of the total (`21/21`).
 - Rows in the plugin attention table, the registry browser and the roles list open their detail
-  as a whole, not only through the chevron.
+  as a whole, not only through their name.
 - The setup's password confirmation field has its own reveal button.
 - A person's detail shows when the person was first seen (`first seen`).
 - A source's error detail is shown under the source, and in the registry browser's alert.

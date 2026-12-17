@@ -660,14 +660,16 @@ describe('the editor header', () => {
   })
 
   // A role holding '*' warns rather than reassures: the counter must not paint the same
-  // ok tone it uses for an ordinary, partial grant.
-  it('paints the commands counter in the warn tone when the role holds everything', async () => {
+  // ok tone it uses for an ordinary, partial grant. 2g draws the editor's counter spaced;
+  // the unspaced `2/2` is the roles list's alone (2f-R4).
+  it('paints the spaced commands counter in the warn tone when the role holds everything', async () => {
     mockApi({ role: { name: 'family', builtin: false, patterns: ['*'], holders: 0 } })
     renderEditor()
 
-    const counter = await screen.findByText('2/2')
-    expect(counter.className).toContain(TONE_CLASSES.warn.text)
-    expect(counter.className).not.toContain(TONE_CLASSES.ok.text)
+    const counter = await screen.findByText('2 / 2', { selector: '.text-title' })
+    expect(counter.className.split(/\s+/)).toContain(TONE_CLASSES.warn.text)
+    expect(counter.className.split(/\s+/)).not.toContain(TONE_CLASSES.ok.text)
+    expect(screen.queryByText('2/2')).toBeNull()
   })
 
   it('keeps the commands counter in the ok tone when the role holds less than everything', async () => {

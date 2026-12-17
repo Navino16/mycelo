@@ -189,8 +189,8 @@ export function RoleEditor(): React.JSX.Element {
     )
   }, [])
 
-  // Silent on refusal, like the list's own fetch: the delete guard just stays conservative
-  // (isDefault undefined-safe to false) rather than costing the whole editor.
+  // Silent on refusal, like the list's own fetch: the default role then shows Delete, and the
+  // server refuses it (authorization/roles.ts, `role-is-default`).
   useEffect(() => {
     api.get<ConfigDto>('/api/config').then((c) => { setDefaultRole(c.defaultRole) }, () => undefined)
   }, [])
@@ -280,9 +280,7 @@ export function RoleEditor(): React.JSX.Element {
               // Holding '*' warns rather than reassures: the counter must not read as ok
               // beside the wildcard alert it sits above.
               <span className={`font-mono text-title ${holdsAll ? warn.text : ok.text}`}>
-                {holdsAll
-                  ? t('roles.commandsAll', { total })
-                  : t('role.counter', { granted, total })}
+                {t('role.counter', { granted, total })}
               </span>
             )}
             {!role.builtin && (

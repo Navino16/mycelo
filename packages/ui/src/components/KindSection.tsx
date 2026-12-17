@@ -24,8 +24,6 @@ export function KindSection(
   const [open, setOpen] = useState(true)
   const dormant = plugins.filter((p) => p.state === 'dormant').length
   const disabled = plugins.filter((p) => p.state === 'disabled').length
-  // The bare count for an empty kind (ruling F4): 'all germinated' is a claim about nothing,
-  // and I1 keeps the confirmed zero itself on screen.
   const germinated = plugins.filter((p) => p.state === 'germinated').length
   // A bare count claims nothing: empty kind (F4, I1) or a state we have no word for (pending, unknown).
   let meta = String(plugins.length)

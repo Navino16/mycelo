@@ -176,7 +176,7 @@ export function People(): React.JSX.Element {
 
   return (
     // The docked bar sits at bottom-16 and covered the whole paging footer on a phone
-    // (ruling F13). 8rem here, on top of the 5rem Layout's own <main> already reserves,
+    // (ruling F13). 8rem here, on top of the 6rem Layout's own <main> already reserves,
     // clears the bar's measured 143 px above that offset.
     <div className={`space-y-4${armed > 0 ? ' pb-32 md:pb-0' : ''}`}>
       <PageHeader
