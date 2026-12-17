@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { ChromeContext } from '../../src/chrome.tsx'
 import { AttentionTable } from '../../src/components/AttentionTable.tsx'
 import { diagnose } from '../../src/components/DormantDiagnosis.tsx'
@@ -171,6 +171,11 @@ async function withHealth(
   const container = renderOverview(health, options)
   await act(() => Promise.resolve())
   return container
+}
+
+async function inFrench(body: () => Promise<void>): Promise<void> {
+  globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+  try { await body() } finally { globalThis.localStorage?.removeItem('mycelo.locale') }
 }
 
 /** The section a heading introduces, for a query that must not reach the rest of the page. */
@@ -732,16 +737,13 @@ describe('what needs attention', () => {
   // I3: the chip and the row read `plugin.kind` off the wire, so French printed
   // `rhiza \u00b7 syst\u00e8mes connect\u00e9s` \u2014 half-translated. Only a French render can fail this.
   it('names the kind in French on every attention row', async () => {
-    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
-    try {
+    await inFrench(async () => {
       await withHealth(BUSY_HEALTH, BUSY)
 
       expect(screen.getAllByText('Rhizes \u00b7 syst\u00e8mes connect\u00e9s')).toHaveLength(2)
       expect(screen.getByText('Enzymes \u00b7 commandes')).toBeDefined()
       expect(screen.queryByText(/^rhiza \u00b7/)).toBeNull()
-    } finally {
-      globalThis.localStorage?.removeItem('mycelo.locale')
-    }
+    })
   })
 
   it('says how long ago the substrate was last read', async () => {
@@ -857,26 +859,56 @@ describe('what needs attention', () => {
 })
 
 describe('the page title block', () => {
-  // Task 15's ruling: the shell header carries the pill and the two controls, so 1a's title
-  // and its uptime line are this screen's own.
   it('carries both the mobile title and the desktop one, and the uptime line under them', async () => {
     await withHealth(GERMINATED)
 
     expect(screen.getByText('Substrate')).toBeDefined()
     expect(screen.getByText('Overview')).toBeDefined()
+    expect(screen.getByText('Substrate').className.split(/\s+/)).toContain('md:hidden')
+    const desktop = screen.getByText('Overview').className.split(/\s+/)
+    expect(desktop).toContain('hidden')
+    expect(desktop).toContain('md:inline')
     expect(screen.getByText('mycelo 0.9.3 · up 14d 03h')).toBeDefined()
   })
 
+  it('speaks French in the title and the uptime line, in the line\'s own order', async () => {
+    await inFrench(async () => {
+      await withHealth(GERMINATED)
+
+      expect(screen.getByText('Aperçu')).toBeDefined()
+      expect(screen.getByText('mycelo 0.9.3 · actif depuis 14j 03h')).toBeDefined()
+    })
+  })
+
   // 1a-desktop's title row is title + search: the line belongs to Nav's sidebar foot there,
-  // and without md:hidden the desktop draws it twice.
-  it('hides its uptime line on desktop, where the sidebar foot draws it', async () => {
+  // and without md:hidden the desktop draws it twice. 1a-mobile draws it 12 px mono.
+  it('hides its uptime line on desktop, where the sidebar foot draws it, and sets it in mono', async () => {
     await withHealth(GERMINATED)
 
-    expect(screen.getByText('mycelo 0.9.3 · up 14d 03h').className).toContain('md:hidden')
+    const tokens = screen.getByText('mycelo 0.9.3 · up 14d 03h').className.split(/\s+/)
+    for (const token of ['md:hidden', 'font-mono', 'text-meta-lg', 'text-text/60']) expect(tokens).toContain(token)
+  })
+
+  // F6: the French placeholder `Rechercher plugins, personnes, commandes` needs 289 px of
+  // text, measured in Chromium; md:w-80 left 270. happy-dom measures nothing, so the token is pinned.
+  it('gives the desktop search room for its French placeholder', async () => {
+    await withHealth(GERMINATED)
+
+    const field = screen.getByLabelText('Search plugins, people, commands')
+    expect(field.parentElement?.className.split(/\s+/)).toContain('md:w-88')
   })
 
   // useUptimeLine answers null for an unreadable uptime; `up 0s` is indistinguishable from a
   // fresh boot, so the line is absent rather than wrong.
+  it('prints the uptime alone while the version is the 0.0.0 placeholder', async () => {
+    mockCounts(COMPLETE)
+    renderOverview(GERMINATED, {}, { substrate: { ...SUBSTRATE, version: '0.0.0' }, counts: null, host: '' })
+    await act(() => Promise.resolve())
+
+    expect(screen.getByText('up 14d 03h')).toBeDefined()
+    expect(screen.queryByText(/mycelo/)).toBeNull()
+  })
+
   it('prints no uptime line when the substrate never answered', async () => {
     mockCounts(COMPLETE)
     renderOverview(GERMINATED, {}, { substrate: null, counts: null, host: '' })
@@ -967,21 +999,24 @@ const NO_CHANNEL: PluginGroups = {
 }
 
 describe('the guided path out of an empty substrate', () => {
-  // row 1/34: a plugin already installed (here, one germinated rhiza) means the substrate is
-  // not empty, so the guided card must not claim otherwise — whatever is still outstanding.
-  it('does not claim nothing is installed once a plugin exists, even with every step outstanding', async () => {
-    await withHealth(GERMINATED, { sources: [], plugins: NO_CHANNEL, roles: [] })
+  // row 1/34 and the 2026-09-10 ruling: a plugin already installed (here, one germinated
+  // rhiza) means the substrate is not empty, so the card must not claim it is — but the steps
+  // still outstanding survive the first install.
+  it('keeps the outstanding steps under their own heading once a plugin exists', async () => {
+    await inFrench(async () => {
+      await withHealth(GERMINATED, { sources: [], plugins: NO_CHANNEL, roles: [] })
 
-    await waitFor(() => { expect(screen.getByText('Everything is germinated.')).toBeDefined() })
-    expect(screen.queryByText('Nothing is installed yet')).toBeNull()
-    expect(screen.queryByText('Add a source')).toBeNull()
-    expect(screen.queryByText('Install a channel')).toBeNull()
-    expect(screen.queryByText('Create a role')).toBeNull()
+      expect(await screen.findByText('La configuration n\u2019est pas termin\u00e9e')).toBeDefined()
+      expect(screen.getByText('3 \u00e9tapes restent pour terminer la configuration.')).toBeDefined()
+      expect(screen.queryByText(/n\u2019est encore install\u00e9/)).toBeNull()
+      expect(screen.getAllByRole('listitem').filter((li) => li.querySelector('[data-step-number]') !== null))
+        .toHaveLength(3)
+    })
   })
 
   // A dormant plugin is a plugin: /api/plugins lists it with state 'dormant', so stats.total
-  // is already 1 and the guided card must not also claim nothing is installed.
-  it('renders the dormant reason, and correctly suppresses the guided card, once that plugin exists', async () => {
+  // is already 1 and the card must not claim nothing is installed.
+  it('renders the dormant reason above the guided card, under the heading of a non-empty substrate', async () => {
     await withHealth(
       { ...GERMINATED, dormant: [{ name: 'radarr', reason: 'apiKey: missing required field', reasonKey: 'refusal.config.incomplete' }] },
       {
@@ -994,6 +1029,53 @@ describe('the guided path out of an empty substrate', () => {
     expect(await screen.findByText('radarr')).toBeDefined()
     expect(screen.getByText('apiKey: missing required field')).toBeDefined()
     expect(screen.queryByText('Nothing is installed yet')).toBeNull()
+    expect(screen.getByText('Setup is not finished')).toBeDefined()
+  })
+
+  // germinate.ts:53 always upserts a `local` source, so a substrate whose only source is that
+  // one has not added a registry yet.
+  it('still asks for a source when the only one is the local source', async () => {
+    await inFrench(async () => {
+      await withHealth(GERMINATED, {
+        sources: [{ id: 1, label: 'local', driver: 'local', location: '', official: false, enabled: true }],
+        plugins: COMPLETE_PLUGINS,
+        roles: COMPLETE_ROLES,
+      })
+
+      expect(await screen.findByText('Ajouter une source')).toBeDefined()
+      expect(screen.getByText('La configuration n\u2019est pas termin\u00e9e')).toBeDefined()
+      expect(screen.getByText('Une \u00e9tape reste pour terminer la configuration.')).toBeDefined()
+    })
+  })
+
+  // A disabled source is not one a plugin can come from: the official sporangium is seeded at
+  // every boot and cannot be deleted, so disabling it is the only way to reach the source step.
+  it('asks for a source when the only registry is disabled, with the note that explains it', async () => {
+    await inFrench(async () => {
+      await withHealth(GERMINATED, {
+        sources: [{ ...COMPLETE_SOURCES[0]!, enabled: false }],
+        plugins: COMPLETE_PLUGINS,
+        roles: COMPLETE_ROLES,
+      })
+
+      expect(await screen.findByText('Ajouter une source')).toBeDefined()
+      expect(screen.getByText('La configuration n\u2019est pas termin\u00e9e')).toBeDefined()
+      expect(screen.getByText(/Une source est un d\u00e9p\u00f4t git de plugins/)).toBeDefined()
+    })
+  })
+
+  it('counts a github source next to the local one as the source step done', async () => {
+    await withHealth(GERMINATED, {
+      sources: [
+        { id: 1, label: 'local', driver: 'local', location: '', official: false, enabled: true },
+        ...COMPLETE_SOURCES,
+      ],
+      plugins: COMPLETE_PLUGINS,
+      roles: COMPLETE_ROLES,
+    })
+
+    expect(await screen.findByText('Everything is germinated.')).toBeDefined()
+    expect(screen.queryByText('Setup is not finished')).toBeNull()
   })
 
   it('renders exactly the two remaining steps once one of them is done', async () => {
@@ -1024,14 +1106,28 @@ describe('the guided path out of an empty substrate', () => {
   // silently drop, and the operator would be walked past the one thing that is missing.
   it('withholds the guided panel entirely when one of its three counts was refused', async () => {
     await withHealth(GERMINATED, {
-      sources: [], plugins: { ...COMPLETE_PLUGINS, hypha: [] }, roles: [],
+      sources: [], plugins: NO_CHANNEL, roles: [],
       refuse: ['/api/sources'],
     })
 
     expect(await screen.findByRole('alert')).toBeDefined()
     expect(screen.queryByText('Nothing is installed yet')).toBeNull()
+    expect(screen.queryByText('Setup is not finished')).toBeNull()
     expect(screen.queryByText('Add a source')).toBeNull()
     expect(screen.queryByText('Install a channel')).toBeNull()
+    expect(screen.queryByText('Create a role')).toBeNull()
+  })
+
+  it.each(['/api/roles', '/api/plugins'])('withholds the guided panel when %s was refused', async (route) => {
+    await withHealth(GERMINATED, {
+      sources: [], plugins: NO_CHANNEL, roles: [],
+      refuse: [route],
+    })
+
+    expect(await screen.findByRole('alert')).toBeDefined()
+    expect(screen.queryByText('Nothing is installed yet')).toBeNull()
+    expect(screen.queryByText('Setup is not finished')).toBeNull()
+    expect(screen.queryByText('Add a source')).toBeNull()
   })
 
   // ruling F16: the core's own boot log calls a zero-spore germination a substrate that
@@ -1163,6 +1259,18 @@ describe('the overview stacking order on a phone', () => {
     expect(tiles.className).toContain('lg:row-start-1')
   })
 
+  // 1a-R3: the card is as tall as the tile block beside it. Layout is not computed by happy-dom;
+  // the height itself is evidenced by the captures in docs/superpowers/9.9a/task-14.
+  it('lets the health card stretch to the tile block instead of aligning to the start', async () => {
+    await withHealth(ONE_DORMANT, BUSY)
+    const container = screen.getByTestId('overview-tiles').parentElement
+    const card = sectionOf('Substrate health')
+
+    expect(container?.className.split(/\s+/)).toContain('lg:grid')
+    expect(container?.className.split(/\s+/)).not.toContain('lg:items-start')
+    expect(card.className.split(/\s+/)).toContain('h-full')
+  })
+
   // 1a-overview-mobile draws the four health counts as inline `28 germinated` pairs; the
   // desktop frame stacks the label over a hero number.
   it('renders each health count inline on a phone and stacked above md', async () => {
@@ -1197,8 +1305,26 @@ describe("the attention table's phone template", () => {
     const chevrons = screen.getAllByTestId('attention-chevron')
     expect(chevrons).toHaveLength(rows.length)
     for (const chevron of chevrons) {
-      expect(chevron.className).toContain('md:hidden')
+      expect(chevron.className.split(/\s+/)).toContain('md:hidden')
     }
+  })
+
+  // The gutter keeps the phone row's text clear of the chevron; the desktop grid resets it.
+  it('reserves a gutter for the chevron on a phone and resets it at md', () => {
+    render(<I18nProvider><MemoryRouter><AttentionTable rows={ROWS} /></MemoryRouter></I18nProvider>)
+    const tokens = screen.getByTestId(`attention-${RADARR_ROW.name}`).firstElementChild?.className.split(/\s+/) ?? []
+    expect(tokens).toContain('pr-9')
+    expect(tokens).toContain('md:pr-4')
+  })
+
+  // The chevron is absolutely positioned: without `relative` on the row it anchors to the page.
+  it('anchors a decorative chevron to the middle of a pointer row', () => {
+    render(<I18nProvider><MemoryRouter><AttentionTable rows={ROWS} /></MemoryRouter></I18nProvider>)
+    const row = screen.getByTestId(`attention-${RADARR_ROW.name}`).firstElementChild
+    const chevron = screen.getByTestId('attention-chevron')
+    for (const token of ['relative', 'cursor-pointer']) expect(row?.className.split(/\s+/)).toContain(token)
+    for (const token of ['absolute', 'top-1/2', '-translate-y-1/2']) expect(chevron.className.split(/\s+/)).toContain(token)
+    expect(chevron.getAttribute('aria-hidden')).toBe('true')
   })
 
   // Row 29: the artboard's phone line order is name / reason / state, not the built name / state /
@@ -1237,5 +1363,118 @@ describe("the attention table's phone template", () => {
     } finally {
       globalThis.localStorage?.removeItem('mycelo.locale')
     }
+  })
+})
+
+// 2f-R2: the row is the target; its inner links keep their own destination.
+describe('an attention row navigates as a whole', () => {
+  const ROW = {
+    name: 'radarr',
+    kind: 'rhiza' as const,
+    state: 'unreachable' as const,
+    reason: "le système n'a pas répondu",
+    action: { to: '/plugins/radarr/settings', label: 'Corriger ses réglages' },
+  }
+
+  function Path(): React.JSX.Element { return <p data-testid="path">{useLocation().pathname}</p> }
+
+  function Probe({ text }: { text: string }): React.JSX.Element {
+    const navigate = useNavigate()
+    return (
+      <div>
+        <p>{text}</p>
+        <button type="button" onClick={() => { void navigate(-1) }}>go back</button>
+      </div>
+    )
+  }
+
+  function renderRouted(): void {
+    render(
+      <I18nProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <Path />
+          <Routes>
+            <Route path="/" element={<AttentionTable rows={[ROW]} />} />
+            <Route path="/plugins/:name" element={<Probe text="plugin detail" />} />
+            <Route path="/plugins/:name/settings" element={<Probe text="plugin settings" />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nProvider>,
+    )
+  }
+
+  const path = (): string | null => screen.getByTestId('path').textContent
+
+  it('exposes the row as a keyboard-focusable link target, the <li> staying a listitem', () => {
+    renderRouted()
+    const row = screen.getByTestId('attention-radarr')
+    expect(row.tagName).toBe('LI')
+    expect(row.firstElementChild?.getAttribute('role')).toBe('link')
+    expect(row.firstElementChild?.getAttribute('tabindex')).toBe('0')
+  })
+
+  it('routes to the plugin when the row itself is clicked', async () => {
+    renderRouted()
+    fireEvent.click(screen.getByText(ROW.reason))
+    expect(await screen.findByText('plugin detail')).toBeDefined()
+    expect(path()).toBe('/plugins/radarr')
+  })
+
+  it.each(['Enter', ' '])('routes to the plugin when the focused row gets %j', async (key) => {
+    renderRouted()
+    const row = screen.getByTestId('attention-radarr').firstElementChild as HTMLElement
+    fireEvent.keyDown(row, { key })
+    expect(await screen.findByText('plugin detail')).toBeDefined()
+    expect(path()).toBe('/plugins/radarr')
+  })
+
+  it('routes the inner action to its own destination, once, not to the plugin', async () => {
+    renderRouted()
+    fireEvent.click(screen.getByRole('link', { name: ROW.action.label }))
+    expect(await screen.findByText('plugin settings')).toBeDefined()
+    expect(path()).toBe('/plugins/radarr/settings')
+
+    fireEvent.click(screen.getByRole('button', { name: 'go back' }))
+    expect(path()).toBe('/')
+  })
+
+  it('routes the name link once, not pushing history twice', async () => {
+    renderRouted()
+    fireEvent.click(screen.getByRole('link', { name: 'radarr' }))
+    expect(await screen.findByText('plugin detail')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'go back' }))
+    expect(path()).toBe('/')
+  })
+
+  it('leaves Enter on an inner link to the link, so the row does not navigate on it', () => {
+    renderRouted()
+    fireEvent.keyDown(screen.getByRole('link', { name: ROW.action.label }), { key: 'Enter' })
+    expect(path()).toBe('/')
+    fireEvent.keyDown(screen.getByRole('link', { name: 'radarr' }), { key: 'Enter' })
+    expect(path()).toBe('/')
+  })
+
+  it('words a dormant plugin as Dormant, not as an unreachable system', () => {
+    render(
+      <I18nProvider>
+        <MemoryRouter><AttentionTable rows={[{ ...ROW, state: 'dormant' }]} /></MemoryRouter>
+      </I18nProvider>,
+    )
+    expect(screen.getByText('Dormant')).toBeDefined()
+    expect(screen.queryByText('Unreachable')).toBeNull()
+  })
+
+  it('ignores any other key on the row', () => {
+    renderRouted()
+    const row = screen.getByTestId('attention-radarr').firstElementChild as HTMLElement
+    expect(fireEvent.keyDown(row, { key: 'Tab' })).toBe(true)
+    expect(fireEvent.keyDown(row, { key: 'a' })).toBe(true)
+    expect(path()).toBe('/')
+  })
+
+  it.each(['Enter', ' '])('cancels the default action of %j, so Space does not scroll the page', (key) => {
+    renderRouted()
+    const row = screen.getByTestId('attention-radarr').firstElementChild as HTMLElement
+    expect(fireEvent.keyDown(row, { key })).toBe(false)
   })
 })

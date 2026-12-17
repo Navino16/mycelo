@@ -1,11 +1,15 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { MemoryRouter } from 'react-router'
+import { ChromeContext } from '../../src/chrome.tsx'
 import { HealthContext } from '../../src/health.tsx'
 import { I18nProvider } from '../../src/i18n.tsx'
 import { PluginRow } from '../../src/components/PluginRow.tsx'
 import { Plugins } from '../../src/screens/Plugins.tsx'
+import type { ChromeValue } from '../../src/chrome.tsx'
 import type { PluginDto, PluginGroups, RuntimeHealth } from '../../src/api/types.ts'
+
+const CHROME: ChromeValue = { substrate: null, counts: null, host: '' }
 
 const realFetch = globalThis.fetch
 afterEach(() => { globalThis.fetch = realFetch })
@@ -40,7 +44,9 @@ function renderPlugins(health: RuntimeHealth | null = GERMINATED): void {
   render(
     <I18nProvider>
       <HealthContext value={{ health, error: false, refresh: () => Promise.resolve() }}>
-        <MemoryRouter><Plugins /></MemoryRouter>
+        <ChromeContext value={CHROME}>
+          <MemoryRouter><Plugins /></MemoryRouter>
+        </ChromeContext>
       </HealthContext>
     </I18nProvider>,
   )
@@ -112,6 +118,105 @@ describe('the plugins list', () => {
     const section = await screen.findByTestId('kind-section-hypha')
     const badge = within(section).getByText('Disabled')
     expect(badge.className).toContain('text-idle')
+  })
+
+  describe('the section counter', () => {
+    const p = (name: string, kind: PluginDto['kind'], state: PluginDto['state']): PluginDto =>
+      ({ name, kind, commands: [], state, enabled: state !== 'disabled', scopes: [] })
+    const MIXED: PluginGroups = {
+      hypha: [p('a', 'hypha', 'germinated'), p('b', 'hypha', 'germinated')],
+      rhiza: [p('c', 'rhiza', 'germinated'), { ...p('d', 'rhiza', 'dormant'), reason: 'x' }],
+      enzyme: [p('e', 'enzyme', 'germinated'), p('f', 'enzyme', 'disabled')],
+      inhibitor: [],
+      unknown: [],
+    }
+    const OTHER: PluginGroups = {
+      hypha: [p('g', 'hypha', 'germinated'), p('h', 'hypha', 'dormant'), p('i', 'hypha', 'disabled')],
+      rhiza: [p('j', 'rhiza', 'germinated'), p('k', 'rhiza', 'pending')],
+      enzyme: [p('l', 'enzyme', 'disabled'), p('m', 'enzyme', 'disabled')],
+      inhibitor: [
+        p('n', 'inhibitor', 'dormant'), p('o', 'inhibitor', 'dormant'),
+        p('q', 'inhibitor', 'disabled'), p('r', 'inhibitor', 'disabled'),
+      ],
+      unknown: [],
+    }
+    const counter = async (kind: string): Promise<string> => {
+      const section = await screen.findByTestId(`kind-section-${kind}`)
+      return within(section).getByRole('button').textContent
+    }
+
+    it('claims all germinated only where every plugin is, and counts a disabled one apart', async () => {
+      serve(MIXED)
+      renderPlugins()
+
+      expect(await counter('hypha')).toContain('2 · all germinated')
+      expect(await counter('rhiza')).toContain('2 · 1 dormant')
+      expect(await counter('enzyme')).toContain('2 · 1 disabled')
+      expect(await counter('enzyme')).not.toContain('all germinated')
+    })
+
+    it('reports dormant and disabled together, and claims nothing over a pending plugin', async () => {
+      serve(OTHER)
+      renderPlugins()
+
+      expect(await counter('hypha')).toContain('3 · 1 dormant · 1 disabled')
+      expect(await counter('rhiza')).toMatch(/\D2⌄$/)
+      expect(await counter('rhiza')).not.toContain('all germinated')
+      expect(await counter('enzyme')).toContain('2 · 2 disabled')
+      expect(await counter('inhibitor')).toContain('4 · 2 dormant · 2 disabled')
+    })
+
+    it('says the same in French', async () => {
+      globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+      try {
+        serve(OTHER)
+        renderPlugins()
+
+        expect(await counter('hypha')).toMatch(/3 · 1 dormant · 1 désactivé⌄$/)
+        expect(await counter('rhiza')).not.toContain('tous germés')
+        expect(await counter('rhiza')).toMatch(/\D2⌄$/)
+        expect(await counter('enzyme')).toContain('2 · 2 désactivés')
+        expect(await counter('inhibitor')).toContain('4 · 2 dormants · 2 désactivés')
+      } finally {
+        globalThis.localStorage?.removeItem('mycelo.locale')
+      }
+    })
+
+    it('says so in French, where the bug was reported', async () => {
+      globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+      try {
+        serve(MIXED)
+        renderPlugins()
+
+        expect(await counter('hypha')).toContain('2 · tous germés')
+        expect(await counter('enzyme')).toMatch(/2 · 1 désactivé⌄$/)
+        expect(await counter('enzyme')).not.toContain('tous germés')
+      } finally {
+        globalThis.localStorage?.removeItem('mycelo.locale')
+      }
+    })
+
+    it('agrees each count with its own noun in French, whichever of dormant and disabled is the plural', async () => {
+      globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+      try {
+        serve({
+          ...MIXED,
+          hypha: [
+            p('a', 'hypha', 'dormant'), p('b', 'hypha', 'dormant'), p('c', 'hypha', 'disabled'),
+          ],
+          enzyme: [
+            p('e', 'enzyme', 'dormant'), p('f', 'enzyme', 'disabled'), p('g', 'enzyme', 'disabled'),
+          ],
+        })
+        renderPlugins()
+
+        expect(await counter('hypha')).toMatch(/3 · 2 dormants · 1 désactivé⌄$/)
+        expect(await counter('enzyme')).toMatch(/3 · 1 dormant · 2 désactivés⌄$/)
+        expect(await counter('rhiza')).toMatch(/2 · 1 dormant⌄$/)
+      } finally {
+        globalThis.localStorage?.removeItem('mycelo.locale')
+      }
+    })
   })
 
   it('names the empty message inside the kind that has nothing, not just anywhere on screen', async () => {
@@ -392,12 +497,21 @@ describe('the plugins list chrome', () => {
     expect(await screen.findByText('2 installed · 2 commands')).toBeDefined()
   })
 
+  it('counts nothing until the list has answered', async () => {
+    serveError()
+    renderPlugins()
+
+    await screen.findByRole('alert')
+    expect(screen.queryByText(/installed ·/)).toBeNull()
+  })
+
   it('offers inoculation, which is a source away', async () => {
     serve(GROUPS)
     renderPlugins()
 
     const link = await screen.findByRole('link', { name: 'Inoculate' })
     expect(link.getAttribute('href')).toBe('/sources')
+    expect(link.className.split(/\s+/)).toContain('shrink-0')
   })
 
   // happy-dom performs no layout, so a getBoundingClientRect assertion at 390px reads a
@@ -416,6 +530,28 @@ describe('the plugins list chrome', () => {
     // md:w-65 needs the basis reset back to auto at md: or it stops applying (review finding 1).
     expect(input.className).toContain('md:flex-none')
     expect(input.className).toContain('md:w-65')
+  })
+
+  // The actions slot is a flex row: without a width of its own the row shrink-wraps, and the
+  // phone search fell from 262 to 196 px. At md it goes back to auto, beside the pill.
+  it('stretches the search row across the phone width, and back to auto at md', async () => {
+    serve(GROUPS)
+    renderPlugins()
+
+    await screen.findByRole('link', { name: 'Inoculate' })
+    const tokens = screen.getByRole('searchbox').parentElement?.className.split(/\s+/)
+    expect(tokens).toContain('w-full')
+    expect(tokens).toContain('md:w-auto')
+  })
+
+  // 2g, 2i, 1b, 2d and 2f draw the header's primary at its neighbours' 13 px, not the 16 px default.
+  it('sizes the header primary at text-body', async () => {
+    serve(GROUPS)
+    renderPlugins()
+
+    const link = await screen.findByRole('link', { name: 'Inoculate' })
+    expect(link.closest('[data-testid="pageheader-actions"]')).not.toBeNull()
+    expect(link.className.split(/\s+/)).toContain('text-body')
   })
 
   // design note 1b names all three corpora. A search over names alone passes a fixture whose
@@ -637,7 +773,16 @@ describe("a plugin row's phone template", () => {
     expect(chevron).toBeDefined()
     // The desktop grid draws its own state/strain columns; the chevron belongs to the phone
     // template only.
-    expect(chevron.className).toContain('md:hidden')
+    expect(chevron.className.split(/\s+/)).toContain('md:hidden')
+  })
+
+  // The chevron sits in the right padding the row reserves on a phone; the desktop grid needs
+  // that gutter reset at md or its last column moves.
+  it('reserves a gutter for the chevron on a phone and resets it at md', () => {
+    renderRow()
+    const tokens = screen.getByTestId('plugin-name').closest('li')?.className.split(/\s+/) ?? []
+    expect(tokens).toContain('pr-8')
+    expect(tokens).toContain('md:pr-3')
   })
 
   it('hides the state badge on a phone when the note already carries the tone', () => {

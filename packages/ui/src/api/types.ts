@@ -141,7 +141,7 @@ export interface ConfigDto {
 
 /** `GET /api/substrate` — api/routes/substrate.ts. */
 export interface SubstrateDto {
-  /** packages/core/package.json's version, verbatim. '0.0.0' until the core is released. */
+  /** packages/core/package.json's version, verbatim; `releasedVersion` hides a '0.0.0'. */
   version: string
   /** A serialized Date: when this process's RuntimeState was created. */
   startedAt: string
@@ -153,8 +153,8 @@ export interface IdentityDto { channel: string, externalId: string, displayName?
 
 /**
  * `GET /api/people`, `/api/people/:id` and `PATCH /api/people/:id` all answer septum's
- * `Principal` plus `reviewed`, an HTTP-only addition (routes/people.ts) with no septum
- * counterpart. There is no way to un-review: `PATCH` only ever accepts `reviewed: true`.
+ * `Principal` plus `reviewed` and `firstSeen`, HTTP-only additions (routes/people.ts) with no
+ * septum counterpart. There is no way to un-review: `PATCH` only ever accepts `reviewed: true`.
  */
 export interface PersonDto {
   id: string
@@ -162,6 +162,8 @@ export interface PersonDto {
   roles: readonly string[]
   identities: readonly IdentityDto[]
   reviewed: boolean
+  /** ISO-8601 instant the principal row was created. */
+  firstSeen: string
 }
 
 export interface PageDto<T> {
@@ -222,13 +224,17 @@ export interface InoculateOutcome {
 }
 
 /** `GET /api/setup`, the one route reachable before an account exists. */
-export interface SetupState { required: boolean }
+export interface SetupState {
+  required: boolean
+  /** The core's version, served only while setup is required. */
+  version?: string
+}
 
 /**
  * `GET /api/me` — a Principal plus what only the UI credential knows. `auth.ts:119` spreads the
- * bare `Principal` with no `toDto`, so `reviewed` is not part of this answer.
+ * bare `Principal` with no `toDto`, so neither `reviewed` nor `firstSeen` is part of this answer.
  */
-export interface MeDto extends Omit<PersonDto, 'reviewed'> {
+export interface MeDto extends Omit<PersonDto, 'reviewed' | 'firstSeen'> {
   username: string | null
   locale: string
 }

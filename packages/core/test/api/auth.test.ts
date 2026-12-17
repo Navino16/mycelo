@@ -1,4 +1,5 @@
-import { rmSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { count } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
@@ -10,6 +11,10 @@ import type { Db } from '../../src/persistence/db.js'
 
 let dir: string
 let booted: Booted | undefined
+
+const DECLARED_VERSION = (JSON.parse(
+  readFileSync(join(import.meta.dirname, '..', '..', 'package.json'), 'utf8'),
+) as { version: string }).version
 
 beforeEach(() => { dir = freshDir() })
 afterEach(async () => {
@@ -32,8 +37,8 @@ function db(): Db {
 describe('the setup lock', () => {
   it('says setup is required, and refuses every other route with 503', async () => {
     const a = start()
-    expect((await a.inject({ method: 'GET', url: '/api/setup' })).json<{ required: boolean }>())
-      .toEqual({ required: true })
+    expect((await a.inject({ method: 'GET', url: '/api/setup' })).json<{ required: boolean, version?: string }>())
+      .toEqual({ required: true, version: DECLARED_VERSION })
     // The plural case: a lock keyed on one url would pass a single-route test.
     for (const url of ['/api/health', '/api/plugins', '/api/people', '/api/roles']) {
       const response = await a.inject({ method: 'GET', url })
@@ -60,7 +65,8 @@ describe('the setup lock', () => {
   it('stops refusing once the account exists', async () => {
     const a = start()
     const cookie = await setup(a)
-    expect((await a.inject({ method: 'GET', url: '/api/setup' })).json<{ required: boolean }>())
+    // toEqual is exact: the version is no longer served to an anonymous caller.
+    expect((await a.inject({ method: 'GET', url: '/api/setup' })).json<{ required: boolean, version?: string }>())
       .toEqual({ required: false })
     // /api/me and not /api/health: a route this task creates. Asserting 200 on a route
     // that does not exist yet would fail for the wrong reason.

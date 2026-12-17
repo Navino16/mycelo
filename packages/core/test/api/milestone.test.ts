@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'bun:test'
 import { FIXTURES, boot, closeBooted, cyclingPairWithModules, freshDir } from './support.js'
 import type { Booted } from './support.js'
+import { coreVersion } from '../../src/api/routes/substrate.js'
 import { SESSION_COOKIE } from '../../src/api/sessions.js'
 import { germinatePhase } from '../../src/boot/germinate.js'
 import { createLogger } from '../../src/support/logger.js'
@@ -11,7 +12,7 @@ import type { PeoplePage } from '../../src/identity/people.js'
 import type { RuntimeHealth } from '../../src/supervision/health.js'
 
 interface ErrorBody { error: { code: string, message: string } }
-interface SetupState { required: boolean }
+interface SetupState { required: boolean, version?: string }
 interface Toggled { ok: boolean, restartRequired: boolean }
 
 let booted: Booted | undefined
@@ -52,7 +53,7 @@ describe('the phase-6 milestone (api-design §15)', () => {
     // §15.1 — the wizard is reachable with no account and no session, and says so.
     const before = await app.inject({ method: 'GET', url: '/api/setup' })
     expect(before.statusCode).toBe(200)
-    expect(before.json<SetupState>()).toEqual({ required: true })
+    expect(before.json<SetupState>()).toEqual({ required: true, version: coreVersion() })
 
     // §15.2 — the account is created and the response carries the session.
     const created = await app.inject({

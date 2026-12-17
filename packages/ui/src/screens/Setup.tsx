@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, ApiError } from '../api/client.ts'
+import type { SetupState } from '../api/types.ts'
+import { releasedVersion } from '../chrome.tsx'
 import { TONE_CLASSES } from '../components/tone.ts'
 import { useT } from '../i18n.tsx'
 
@@ -14,6 +16,11 @@ export function Setup({ onDone }: { onDone: () => void }): React.JSX.Element {
   const [repeat, setRepeat] = useState('')
   const [revealed, setRevealed] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [version, setVersion] = useState<string | null>(null)
+
+  useEffect(() => {
+    api.get<SetupState>('/api/setup').then((s) => { setVersion(releasedVersion(s.version)) }, () => undefined)
+  }, [])
 
   const mismatch = repeat !== '' && repeat !== password
   const valid = username !== '' && password.length >= MIN_PASSWORD && repeat === password
@@ -38,7 +45,9 @@ export function Setup({ onDone }: { onDone: () => void }): React.JSX.Element {
       className="mx-auto mt-16 w-full max-w-md space-y-4 rounded-xl border border-line bg-surface p-6"
     >
       {/* Setup renders outside Layout, hence outside ChromeProvider: no useChrome() here. */}
-      <p className="font-mono text-meta uppercase tracking-wide text-text/60">{globalThis.location.host}</p>
+      <p className="font-mono text-meta uppercase tracking-wide text-text/60">
+        {version === null ? globalThis.location.host : t('setup.versionHost', { version, host: globalThis.location.host })}
+      </p>
       <div className="space-y-1">
         <h1 className="text-page font-medium">{t('setup.title')}</h1>
         <p className="text-body text-text/70">{t('setup.lead')}</p>
@@ -79,14 +88,23 @@ export function Setup({ onDone }: { onDone: () => void }): React.JSX.Element {
 
       <div className="space-y-1">
         <label htmlFor="setup-repeat" className="block text-body font-medium">{t('setup.repeat')}</label>
-        <input
-          id="setup-repeat"
-          type={revealed ? 'text' : 'password'}
-          value={repeat}
-          onChange={(e) => { setRepeat(e.target.value) }}
-          className={`${FIELD} ${mismatch ? TONE_CLASSES.crit.border : ''}`}
-          autoComplete="new-password"
-        />
+        <div className="relative">
+          <input
+            id="setup-repeat"
+            type={revealed ? 'text' : 'password'}
+            value={repeat}
+            onChange={(e) => { setRepeat(e.target.value) }}
+            className={`${FIELD} pr-20 ${mismatch ? TONE_CLASSES.crit.border : ''}`}
+            autoComplete="new-password"
+          />
+          <button
+            type="button"
+            onClick={() => { setRevealed(!revealed) }}
+            className="absolute inset-y-0 right-3 text-meta-lg text-text/60"
+          >
+            {t(revealed ? 'setup.hide' : 'setup.show')}
+          </button>
+        </div>
         {/* R1's boundary, the designer's own: 2a-mobile draws this one in crit. */}
         {mismatch && <p className={`text-body ${TONE_CLASSES.crit.text}`}>{t('setup.mismatch')}</p>}
       </div>
@@ -100,7 +118,6 @@ export function Setup({ onDone }: { onDone: () => void }): React.JSX.Element {
       >
         {t('setup.submit')}
       </button>
-      <p className="text-meta-lg text-text/60">{t('setup.inertRule')}</p>
     </form>
   )
 }

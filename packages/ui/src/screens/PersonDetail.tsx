@@ -6,13 +6,15 @@ import { Avatar } from '../components/Avatar.tsx'
 import { Breadcrumb } from '../components/Breadcrumb.tsx'
 import { Chip } from '../components/Chip.tsx'
 import { Dot } from '../components/Dot.tsx'
+import { PageHeader } from '../components/PageHeader.tsx'
 import { TONE_CLASSES } from '../components/tone.ts'
-import { plural, useT } from '../i18n.tsx'
+import { plural, useLocale, useT } from '../i18n.tsx'
 import { allCommands, effectiveCommands, effectiveWildcards } from '../rights.ts'
 import type { CommandGroups, ConfigDto, IdentityDto, PersonDto, RoleDto } from '../api/types.ts'
 
 export function PersonDetail(): React.JSX.Element {
   const t = useT()
+  const { locale } = useLocale()
   const { id = '' } = useParams()
   const [person, setPerson] = useState<PersonDto | null>(null)
   const [roles, setRoles] = useState<readonly RoleDto[] | null>(null)
@@ -112,7 +114,7 @@ export function PersonDetail(): React.JSX.Element {
     <button
       type="button"
       onClick={() => { void markReviewed() }}
-      className="rounded-md bg-accent px-3 py-2 font-medium text-accent-ink"
+      className="rounded-md bg-accent px-3 py-2 text-body font-medium text-accent-ink"
     >
       {t('person.markReviewed')}
     </button>
@@ -120,33 +122,27 @@ export function PersonDetail(): React.JSX.Element {
 
   return (
     <div className="space-y-4">
+      {/* Below md, PageHeader is the only source of the language switch, the theme toggle and
+          the pill — a loading or refused screen must still carry it. */}
+      {person === null && <PageHeader title={<span className="font-mono">{id}</span>} />}
       {error && <p role="alert" className={`text-body ${warn.text}`}>{t('error.generic')}</p>}
 
       {person !== null && (
         <>
-          <div className="space-y-1">
-            <Breadcrumb trail={[{ label: t('people.title'), to: '/people' }]} />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
+          <Breadcrumb trail={[{ label: t('people.title'), to: '/people' }]} />
+          <PageHeader
+            title={(
+              <span className="flex min-w-0 items-center gap-3">
                 <Avatar person={person} />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="truncate text-page font-semibold">{person.displayName ?? person.id}</h1>
-                    {/* Not beside the banner, which says the same thing at length. */}
-                    {!person.reviewed && !banner && <Chip label={t('person.neverReviewedTitle')} tone="warn" />}
-                  </div>
-                  <p className="text-meta-lg text-text/60">
-                    {plural(t, 'person.identityCount', identities.length, {
-                      count: identities.length,
-                    })}
-                  </p>
-                </div>
-              </div>
-              {/* Only where the banner is not: two identical primaries on one screen is what
-                  2i-desktop and 2i-mobile each draw half of. */}
-              {!person.reviewed && !banner && reviewButton}
-            </div>
-          </div>
+                <span className="truncate">{person.displayName ?? person.id}</span>
+              </span>
+            )}
+            subtitle={plural(t, 'person.identityCount', identities.length, { count: identities.length })}
+            // Chip or banner, never both, at every width: the banner needs the configured default
+            // role, so the chip stands in while none is configured, /api/config is refused or loading.
+            beside={!person.reviewed && !banner ? <Chip label={t('person.neverReviewedTitle')} tone="warn" /> : undefined}
+            actions={!person.reviewed && !banner ? reviewButton : undefined}
+          />
 
           {banner && (
             <section
@@ -162,13 +158,14 @@ export function PersonDetail(): React.JSX.Element {
           )}
           {reviewError !== null && <p role="alert" className={`text-body ${crit.text}`}>{reviewError}</p>}
 
-          {/* Row 2i-D-2: a grid row stretches its cells, so the identities card grew to the
-              height of the 23-row rights card beside it. */}
-          <div data-testid="person-grid" className="grid gap-4 md:grid-cols-2 md:items-start">
-            {/* Row 2i-M-1: the DOM is now identities, roles, rights, so a phone (no `md:`) reads
-                the artboard's order structurally. `md:order-*` alone reconstructs 2i-D-1's
-                columns at desktop width. */}
-            <section className="space-y-3 rounded-xl border border-line bg-surface p-4 md:order-1">
+          {/* Rows 2i-D-2 and 2i-R4: the DOM is identities, roles, rights, name (2i-M-1, the phone
+              order). On desktop the rights span the three rows of column 2 (the last takes the
+              slack); without them the cards flow in two columns. */}
+          <div
+            data-testid="person-grid"
+            className={`grid gap-4 md:grid-cols-2 md:items-start ${granted !== null ? 'md:grid-rows-[auto_auto_1fr]' : ''}`}
+          >
+            <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
               <div className="flex items-baseline gap-2">
                 <h2 className="text-title font-semibold">{t('person.identities')}</h2>
                 <span aria-hidden="true" className="text-text/40">·</span>
@@ -186,10 +183,13 @@ export function PersonDetail(): React.JSX.Element {
                   </li>
                 ))}
               </ul>
+              <p className="text-meta-lg text-text/60">
+                {t('person.firstSeen', { date: new Date(person.firstSeen).toLocaleDateString(locale, { dateStyle: 'medium' }) })}
+              </p>
               <p className="text-meta-lg text-text/60">{t('person.mergeManual')}</p>
             </section>
 
-            <section data-testid="roles" className="space-y-3 rounded-xl border border-line bg-surface p-4 md:order-3">
+            <section data-testid="roles" className="space-y-3 rounded-xl border border-line bg-surface p-4">
               <h2 className="text-title font-semibold">{t('person.roles')}</h2>
               <ul className="flex flex-wrap gap-2">
                 {heldRoles.map((role) => (
@@ -232,7 +232,7 @@ export function PersonDetail(): React.JSX.Element {
             </section>
 
             {granted !== null && (
-              <section data-testid="rights" className="space-y-3 rounded-xl border border-line bg-surface p-4 md:order-2">
+              <section data-testid="rights" className="space-y-3 rounded-xl border border-line bg-surface p-4 md:col-start-2 md:row-start-1 md:row-span-3">
                 <h2 className={`text-title font-semibold ${ok.text}`}>
                   {plural(t, 'person.mayRun', totalCommands, {
                     granted: granted.length, total: totalCommands,
@@ -253,7 +253,7 @@ export function PersonDetail(): React.JSX.Element {
               </section>
             )}
 
-            <section className="space-y-3 rounded-xl border border-line bg-surface p-4 md:order-4">
+            <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
               <form onSubmit={(e) => { void saveName(e) }} className="flex flex-wrap items-end gap-2">
                 <label className="block space-y-1">
                   <span className="text-meta text-text/60">{t('person.displayName')}</span>

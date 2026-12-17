@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api, ApiError } from '../api/client.ts'
 import { readArray } from '../api/read.ts'
 import { Chip } from '../components/Chip.tsx'
+import { PageHeader } from '../components/PageHeader.tsx'
 import { Sheet } from '../components/Sheet.tsx'
 import { TONE_CLASSES } from '../components/tone.ts'
 import { plural, useT } from '../i18n.tsx'
@@ -89,8 +90,8 @@ function SourceForm(
 }
 
 function SourceRow(
-  { source, spores, onEdit }: {
-    source: SourceDto, spores: number | undefined, onEdit: () => void,
+  { source, spores, detail, onEdit }: {
+    source: SourceDto, spores: number | undefined, detail: string | undefined, onEdit: () => void,
   },
 ): React.JSX.Element {
   const t = useT()
@@ -139,8 +140,15 @@ function SourceRow(
       >
         {t('sources.edit')}
       </button>
+      {detail !== undefined && (
+        <p className={`order-5 col-span-full break-words font-mono text-body md:order-none ${TONE_CLASSES.warn.text}`}>{detail}</p>
+      )}
     </li>
   )
+}
+
+function omit(record: Record<number, string>, id: number): Record<number, string> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== String(id)))
 }
 
 const BLANK: Draft = { label: '', location: '', token: '' }
@@ -150,6 +158,7 @@ export function Sources(): React.JSX.Element {
   const [sources, setSources] = useState<readonly SourceDto[] | null>(null)
   const [error, setError] = useState(false)
   const [counts, setCounts] = useState<Record<number, number>>({})
+  const [details, setDetails] = useState<Record<number, string>>({})
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<SourceDto | null>(null)
   const [draft, setDraft] = useState<Draft>(BLANK)
@@ -157,8 +166,15 @@ export function Sources(): React.JSX.Element {
 
   function count(id: number): void {
     api.get<readonly SporeOffer[]>(`/api/sources/${String(id)}/spores`).then(
-      (offers) => { setCounts((prev) => ({ ...prev, [id]: (readArray<SporeOffer>(offers) ?? []).length })) },
-      () => { /* an unreachable source shows no count and raises no error */ },
+      (offers) => {
+        setCounts((prev) => ({ ...prev, [id]: (readArray<SporeOffer>(offers) ?? []).length }))
+        setDetails((prev) => omit(prev, id))
+      },
+      (e: unknown) => {
+        // An unreachable source shows no count and raises no alert, only the core's own words on its row.
+        const detail = e instanceof ApiError && typeof e.detail === 'string' ? e.detail : undefined
+        setDetails((prev) => (detail === undefined ? omit(prev, id) : { ...prev, [id]: detail }))
+      },
     )
   }
 
@@ -219,6 +235,7 @@ export function Sources(): React.JSX.Element {
         setSources((prev) => (prev ?? []).map((s) => (s.id === updated.id ? updated : s)))
         setDraft((prev) => ({ ...prev, token: updated.token ?? '' }))
         setFormError(null)
+        if (updated.driver !== 'local') count(updated.id)
       },
       fail,
     )
@@ -232,23 +249,21 @@ export function Sources(): React.JSX.Element {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-page font-semibold">{t('sources.title')}</h1>
-          {sources !== null && total !== undefined && (
-            <p className="text-meta-lg text-text/60">
-              {plural(t, 'sources.summary', list.length, { count: list.length, spores: total })}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={openAdd}
-          className="rounded-md bg-accent px-3 py-2 font-medium text-accent-ink"
-        >
-          {t('sources.add')}
-        </button>
-      </div>
+      <PageHeader
+        title={t('sources.title')}
+        subtitle={sources !== null && total !== undefined
+          ? plural(t, 'sources.summary', list.length, { count: list.length, spores: total })
+          : undefined}
+        actions={(
+          <button
+            type="button"
+            onClick={openAdd}
+            className="rounded-md bg-accent px-3 py-2 text-body font-medium text-accent-ink"
+          >
+            {t('sources.add')}
+          </button>
+        )}
+      />
 
       {error && <p role="alert" className={`text-body ${TONE_CLASSES.warn.text}`}>{t('error.generic')}</p>}
 
@@ -273,13 +288,13 @@ export function Sources(): React.JSX.Element {
                   key={source.id}
                   source={source}
                   spores={counts[source.id]}
+                  detail={details[source.id]}
                   onEdit={() => { openEdit(source) }}
                 />
               ))}
             </ul>
           </div>
-          {/* The honest version of the design's unreachable card: no probe route exists, so
-              nothing here claims to know which source is down. */}
+          {/* No probe route exists: the lead stays generic, a failed source's own detail is on its row. */}
           <p className="text-body text-text/70">{t('sources.unreachableLead')}</p>
         </>
       )}

@@ -1,9 +1,15 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { MemoryRouter, Route, Routes } from 'react-router'
+import { ChromeContext } from '../../src/chrome.tsx'
+import { HealthContext } from '../../src/health.tsx'
 import { I18nProvider } from '../../src/i18n.tsx'
 import { PersonDetail } from '../../src/screens/PersonDetail.tsx'
+import type { ChromeValue } from '../../src/chrome.tsx'
 import type { CommandGroups, ConfigDto, PersonDto, RoleDto } from '../../src/api/types.ts'
+
+const CHROME: ChromeValue = { substrate: null, counts: null, host: '' }
+const HEALTH = { health: null, error: false, refresh: () => Promise.resolve() }
 
 const realFetch = globalThis.fetch
 afterEach(() => { globalThis.fetch = realFetch })
@@ -37,6 +43,7 @@ const UNREVIEWED: PersonDto = {
     { channel: 'signal', externalId: '+15551234', displayName: 'Zelda S.' },
   ],
   reviewed: false,
+  firstSeen: '2026-03-04T12:00:00.000Z',
 }
 
 /** The case a `roles[0]` join gets wrong: one wildcard role and one single-command role. */
@@ -119,9 +126,13 @@ function mockApi(
 function renderDetail(id = 'zelda-1'): void {
   render(
     <I18nProvider>
-      <MemoryRouter initialEntries={[`/people/${id}`]}>
-        <Routes><Route path="/people/:id" element={<PersonDetail />} /></Routes>
-      </MemoryRouter>
+      <HealthContext value={HEALTH}>
+        <ChromeContext value={CHROME}>
+          <MemoryRouter initialEntries={[`/people/${id}`]}>
+            <Routes><Route path="/people/:id" element={<PersonDetail />} /></Routes>
+          </MemoryRouter>
+        </ChromeContext>
+      </HealthContext>
     </I18nProvider>,
   )
 }
@@ -136,6 +147,14 @@ describe('a person', () => {
 
   // I2: rulings 15 concern 1 and 16 Imp 1 converted two screens to allSettled and reached
   // none of the five after them. The file's own comment claimed this behaviour already.
+  it('keeps the page header, the id as its title, while the person is not loaded', async () => {
+    mockApi({ fail: true })
+    renderDetail()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'zelda-1' })).toBeDefined()
+    expect(screen.getByTestId('pageheader-pill')).toBeDefined()
+  })
+
   it('keeps the person when the roles join is refused, losing only the rights panel', async () => {
     mockApi({ person: TWO_ROLES, rolesFail: true })
     renderDetail()
@@ -164,11 +183,38 @@ describe('a person', () => {
     expect(await screen.findByText('1 identity')).toBeDefined()
   })
 
+  it('lets a long name shrink and truncate beside its avatar', async () => {
+    mockApi()
+    renderDetail()
+
+    const name = await screen.findByText('Zelda', { selector: 'span' })
+    expect(name.className.split(/\s+/)).toContain('truncate')
+    expect(name.parentElement?.className.split(/\s+/)).toContain('min-w-0')
+  })
+
   it('says merging is manual, which no other surface says', async () => {
     mockApi()
     renderDetail()
 
     expect(await screen.findByText(/Merging identities is manual/)).toBeDefined()
+  })
+
+  it('shows the first-seen date, labelled and formatted in the active locale', async () => {
+    mockApi()
+    renderDetail()
+    const date = (locale: string): string =>
+      new Date(UNREVIEWED.firstSeen).toLocaleDateString(locale, { dateStyle: 'medium' })
+    const line = await screen.findByText(`First seen: ${date('en')}`)
+    expect(line.className.split(/\s+/)).toContain('text-text/60')
+    cleanup()
+
+    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+    try {
+      renderDetail()
+      expect(await screen.findByText(`Vu pour la première fois le ${date('fr')}`)).toBeDefined()
+    } finally {
+      globalThis.localStorage?.removeItem('mycelo.locale')
+    }
   })
 
   it('offers "mark as reviewed" while unreviewed, and removes it once reviewed', async () => {
@@ -256,6 +302,7 @@ describe('the never-reviewed banner', () => {
     const banner = await screen.findByTestId('never-reviewed')
     expect(within(banner).getByText(/was given guest automatically on first contact/)).toBeDefined()
     expect(within(banner).getByRole('button', { name: 'Mark as reviewed' })).toBeDefined()
+    expect(screen.getAllByRole('button', { name: 'Mark as reviewed' })).toHaveLength(1)
     // 2i-desktop draws the header pill without a banner, 2i-mobile the banner without the
     // pill: the banner's own heading is the only 'Never reviewed' on the page.
     expect(screen.queryAllByText('Never reviewed')).toHaveLength(1)
@@ -274,12 +321,31 @@ describe('the never-reviewed banner', () => {
     expect(screen.queryByTestId('never-reviewed')).toBeNull()
   })
 
+  // 2i-desktop draws the chip beside the name; the button stays in the actions slot.
+  it('puts the never-reviewed chip beside the name, and the button in the actions', async () => {
+    mockApi({
+      person: { ...UNREVIEWED, reviewed: false },
+      config: { prefix: '!', defaultLocale: 'en' },
+    })
+    renderDetail()
+
+    const button = await screen.findByRole('button', { name: 'Mark as reviewed' })
+    const chip = screen.getByText('Never reviewed')
+    const heading = screen.getByRole('heading', { level: 1, name: 'Zelda' })
+    expect(heading.contains(chip)).toBe(false)
+    expect(chip.closest('[data-testid="pageheader-title"]')).toBe(heading.parentElement)
+    expect(button.closest('[data-testid="pageheader-actions"]')).not.toBeNull()
+    // 2i draws the button at its neighbours' 13 px, not the 16 px default.
+    expect(button.className.split(/\s+/)).toContain('text-body')
+  })
+
   it('is absent for a reviewed person', async () => {
     mockApi({ person: TWO_ROLES })
     renderDetail()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Zelda' })).toBeDefined()
     expect(screen.queryByTestId('never-reviewed')).toBeNull()
+    expect(screen.queryByText('Never reviewed')).toBeNull()
   })
 })
 
@@ -358,14 +424,31 @@ describe("a person's detail layout", () => {
     )
   })
 
-  // 2i-D-1: `md:order-*` alone reconstructs the desktop columns from the new DOM order.
-  it('reconstructs the desktop columns with md:order tokens', async () => {
+  // 2i-D-1 and 2i-R4: the rights card is placed explicitly and spans the rows of the left column.
+  it('places the rights card in column 2 over three rows, and the other cards nowhere explicit', async () => {
     mockApi({ person: TWO_ROLES })
     renderDetail()
 
-    const roles = await screen.findByTestId('roles')
-    const rights = await screen.findByTestId('rights')
-    expect(roles.className.split(/\s+/)).toContain('md:order-3')
-    expect(rights.className.split(/\s+/)).toContain('md:order-2')
+    const rights = (await screen.findByTestId('rights')).className.split(/\s+/)
+    for (const token of ['md:col-start-2', 'md:row-start-1', 'md:row-span-3']) expect(rights).toContain(token)
+    expect(screen.getByTestId('person-grid').className.split(/\s+/)).toContain('md:grid-rows-[auto_auto_1fr]')
+
+    const grid = screen.getByTestId('person-grid')
+    for (const card of Array.from(grid.children)) {
+      if (card === screen.getByTestId('rights')) continue
+      const tokens = card.className.split(/\s+/)
+      expect(tokens.filter((c) => /^md:(col|row|order)-/.test(c))).toEqual([])
+    }
+  })
+
+  it('keeps the two-column flow, with no row template, while the rights card is absent', async () => {
+    mockApi({ person: TWO_ROLES, rolesFail: true })
+    renderDetail()
+
+    const grid = await screen.findByTestId('person-grid')
+    await waitFor(() => { expect(screen.queryByTestId('rights')).toBeNull() })
+    const tokens = grid.className.split(/\s+/)
+    expect(tokens).toContain('md:grid-cols-2')
+    expect(tokens.some((c) => c.startsWith('md:grid-rows-'))).toBe(false)
   })
 })

@@ -6,17 +6,17 @@ import type {
   FormSchema as SeptumFormSchema,
   HealthStatus as SeptumHealthStatus,
   InoculateOutcome as SeptumInoculateOutcome,
-  Principal,
   RoleInfo,
   SporangiumSource,
 } from '@mycelo/septum'
 import type { ConfigDto as CoreConfigDto } from '../../../core/dist/api/routes/config.js'
 import type { RuntimeHealthDto as CoreRuntimeHealthDto } from '../../../core/dist/api/routes/health.js'
+import type { PersonDto as CorePersonDto } from '../../../core/dist/api/routes/people.js'
 import type { PluginDto as CorePluginDto } from '../../../core/dist/api/routes/plugins.js'
 import type { SubstrateDto as CoreSubstrateDto } from '../../../core/dist/api/routes/substrate.js'
 import type {
-  ConfigDto, FormSchema, HealthStatus, InoculateOutcome, PersonDto, PluginDto, RoleDto,
-  RuntimeHealth, SourceDto, SubstrateDto,
+  ConfigDto, FormSchema, HealthStatus, InoculateOutcome, MeDto, PersonDto, PluginDto, RoleDto,
+  RuntimeHealth, SetupState, SourceDto, SubstrateDto,
 } from '../../src/api/types.ts'
 
 // The repo's established type-pin idiom (septum's mycelium.test-d.ts): `expect-type` is not a
@@ -56,8 +56,15 @@ export type PinInoculateOutcome = Expect<Equal<InoculateOutcome,
   Flatten<Omit<SeptumInoculateOutcome, 'warnings'> & { warnings: readonly string[] }>
 >>
 
-// people.ts's own PersonDto (Principal + reviewed) is not exported; reconstructed here.
-export type PinPersonDto = Expect<Equal<PersonDto, Flatten<Principal & { reviewed: boolean }>>>
+export type PinPersonDto = Expect<Equal<PersonDto, Flatten<CorePersonDto>>>
+
+// /api/me spreads the bare Principal (auth.ts), so neither `reviewed` nor `firstSeen` reaches it.
+export type PinMeDto = Expect<Equal<Flatten<MeDto>,
+  Flatten<Omit<CorePersonDto, 'reviewed' | 'firstSeen'> & { username: string | null, locale: string }>
+>>
+
+// auth.ts serves `version` only while setup is required.
+export type PinSetupState = Expect<Equal<SetupState, { required: boolean, version?: string }>>
 
 export type PinSourceDto = Expect<Equal<SourceDto, SporangiumSource>>
 

@@ -30,22 +30,27 @@ export interface ChromeValue {
 export const ChromeContext = createContext<ChromeValue | null>(null)
 
 /**
- * The version to show, or null. `0.0.0` is packages/core/package.json's unreleased placeholder
- * (phase 9.8 cuts the real one), and printing it in the chrome is noise, not information.
- * Private: useUptimeLine is the one sanctioned way to render it, so the rule lives in one place.
+ * The version to show, or null. `0.0.0` is an unreleased core's placeholder, and printing it
+ * is noise, not information. Shared by the chrome and Setup, which renders outside it.
  */
-function releasedVersion(substrate: SubstrateDto | null): string | null {
-  const version = substrate?.version
+export function releasedVersion(version: unknown): string | null {
   if (typeof version !== 'string' || version === '' || version === '0.0.0') return null
   return version
 }
 
+export interface UptimeLine {
+  /** `mycelo 0.9.3`, or null while the version is the placeholder. */
+  version: string | null
+  /** `up 14d 03h`. */
+  uptime: string
+}
+
 /**
- * The finished chrome line: `mycelo 0.9.3 · up 14d 03h`, or the uptime alone while the version
- * is the placeholder. null means render nothing — an unreadable uptime must not become `up 0s`,
- * which is indistinguishable from a fresh boot.
+ * The chrome's version and uptime, rendered as two lines by the sidebar foot and as one by the
+ * Overview. null means render nothing: an unreadable uptime must not become `up 0s`, which is
+ * indistinguishable from a fresh boot.
  */
-export function useUptimeLine(): string | null {
+export function useUptimeLine(): UptimeLine | null {
   const t = useT()
   const { substrate } = useChrome()
   if (substrate === null || !Number.isFinite(substrate.uptimeSeconds)) return null
@@ -54,8 +59,8 @@ export function useUptimeLine(): string | null {
       d: t('uptime.d'), h: t('uptime.h'), m: t('uptime.m'), s: t('uptime.s'),
     }),
   })
-  const version = releasedVersion(substrate)
-  return version === null ? uptime : `${t('chrome.version', { version })} · ${uptime}`
+  const version = releasedVersion(substrate.version)
+  return { version: version === null ? null : t('chrome.version', { version }), uptime }
 }
 
 function fulfilled(result: PromiseSettledResult<unknown>): unknown {

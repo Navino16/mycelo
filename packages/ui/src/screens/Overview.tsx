@@ -10,6 +10,7 @@ import { Dot } from '../components/Dot.tsx'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { GuidedStart } from '../components/GuidedStart.tsx'
 import { MuteTakeover } from '../components/MuteTakeover.tsx'
+import { PageHeader } from '../components/PageHeader.tsx'
 import { ProportionBar } from '../components/ProportionBar.tsx'
 import { Tile } from '../components/Tile.tsx'
 import { TONE_CLASSES } from '../components/tone.ts'
@@ -67,6 +68,8 @@ interface Body {
   commands: readonly CommandDto[] | undefined
   roles: readonly RoleDto[] | undefined
   sources: number | undefined
+  /** Sources a plugin can come from: enabled ones other than the always-present `local` (germinate.ts:53). */
+  registries: number | undefined
   people: number | undefined
   neverReviewed: number | undefined
   /** null when /api/config named no default role; undefined when the route was refused. */
@@ -94,11 +97,13 @@ function readBody(results: readonly PromiseSettledResult<unknown>[]): Body {
   const rawPlugins = answer(plugins)
   const rawCommands = answer(commands)
   const rawConfig = answer(config)
+  const sourceRows = readArray<SourceDto>(answer(sources))
   return {
     plugins: isRecord(rawPlugins) ? readStats(rawPlugins) : undefined,
     commands: isRecord(rawCommands) ? allCommands(rawCommands) : undefined,
     roles: readArray<RoleDto>(answer(roles)),
-    sources: readArray<SourceDto>(answer(sources))?.length,
+    sources: sourceRows?.length,
+    registries: sourceRows?.filter((s) => s.driver !== 'local' && s.enabled).length,
     people: pageTotal(answer(people)),
     neverReviewed: pageTotal(answer(unreviewed)),
     defaultRole: config?.status !== 'fulfilled'
@@ -170,28 +175,30 @@ export function Overview(): React.JSX.Element {
   const filter = rows.some((row) => matchesFilter(row, chosen)) ? chosen : 'all'
   const shown = rows.filter((row) => matchesFilter(row, filter))
   // Every count must be known, or a refused route reads as a step already taken.
-  const guided: SubstrateCounts | undefined = body?.sources !== undefined
+  const guided: SubstrateCounts | undefined = body?.registries !== undefined
     && body.roles !== undefined && stats !== undefined
-    ? { sources: body.sources, channels: stats.channels, customRoles: body.roles.filter((r) => !r.builtin).length }
+    ? { sources: body.registries, channels: stats.channels, customRoles: body.roles.filter((r) => !r.builtin).length }
     : undefined
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div>
-          {/* 1a-mobile titles the screen `Substrate`, 1a-desktop `Overview`; the shell header
-              carries neither (task 15), so the one <h1> reads as whichever is visible. */}
-          <h1 className="text-page font-semibold">
+      <PageHeader
+        title={(
+          <>
             <span className="md:hidden">{t('substrate.title')}</span>
             <span className="hidden md:inline">{t('overview.title')}</span>
-          </h1>
-          {/* md:hidden: 1a-desktop draws this line in the sidebar foot, which Nav owns. */}
-          {uptime !== null && <p className="font-mono text-meta-lg text-text/60 md:hidden">{uptime}</p>}
-        </div>
-        {state !== 'mute' && (
-          <Search plugins={stats?.all ?? []} commands={body?.commands ?? []} />
+          </>
         )}
-      </div>
+        // md:hidden: 1a-desktop draws this line in the sidebar foot instead.
+        subtitle={uptime === null ? undefined : (
+          <span className="font-mono text-meta-lg text-text/60 md:hidden">
+            {uptime.version === null ? uptime.uptime : t('chrome.line', { version: uptime.version, uptime: uptime.uptime })}
+          </span>
+        )}
+        actions={state !== 'mute'
+          ? <Search plugins={stats?.all ?? []} commands={body?.commands ?? []} />
+          : undefined}
+      />
 
       {state === 'offline' && (
         <p role="alert" className={`text-body ${TONE_CLASSES.warn.text}`}>{t('error.offline')}</p>
@@ -245,7 +252,7 @@ export function Overview(): React.JSX.Element {
               {/* One container for the whole health body: the phone order is the DOM order,
                   and the desktop frame's side-by-side comes from explicit grid placement, so
                   the four calm counters render last and still sit beside the card (ruling F12). */}
-              <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[2fr_1fr] lg:items-start">
+              <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[2fr_1fr]">
                 <div className="lg:col-start-1 lg:row-start-1">
                   <HealthCard stats={stats} systemsDown={degradedRhizas.length} />
                 </div>
@@ -408,7 +415,7 @@ function HealthCard(
   const legend = entries.filter((entry) => entry.value > 0)
 
   return (
-    <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
+    <section className="h-full space-y-3 rounded-xl border border-line bg-surface p-4">
       <h2 className="text-meta uppercase tracking-wide text-text/60">{t('overview.health')}</h2>
       {/* Withheld renders nothing, never 0 and never a marker: `0 of 0` reads as an empty
           substrate, and `—` means a confirmed-empty field elsewhere in the SPA. */}
@@ -469,7 +476,7 @@ function Search(
       || c.declared.toLowerCase().includes(needle))
 
   return (
-    <div className="w-full md:w-65">
+    <div className="w-full md:w-88">
       <input
         type="search"
         value={term}

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { api, ApiError } from '../api/client.ts'
 import { readArray } from '../api/read.ts'
 import { Chip } from '../components/Chip.tsx'
+import { rowLink } from '../components/rowLink.ts'
+import { PageHeader } from '../components/PageHeader.tsx'
 import { Sheet } from '../components/Sheet.tsx'
 import { TONE_CLASSES } from '../components/tone.ts'
 import { grants, wildcardsIn } from '../patterns.ts'
@@ -14,6 +16,7 @@ const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_10rem_minmax(0,12rem)_7rem_5rem]'
 
 export function Roles(): React.JSX.Element {
   const t = useT()
+  const navigate = useNavigate()
   const [roles, setRoles] = useState<readonly RoleDto[] | null>(null)
   const [defaultRole, setDefaultRole] = useState<string | undefined>(undefined)
   const [commands, setCommands] = useState<CommandGroups | null>(null)
@@ -22,7 +25,6 @@ export function Roles(): React.JSX.Element {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [addError, setAddError] = useState<string | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   // allSettled, not all: a refused /api/config costs the default-role card, never the table.
   function load(): void {
@@ -57,16 +59,6 @@ export function Roles(): React.JSX.Element {
     }
   }
 
-  async function remove(role: string): Promise<void> {
-    setDeleteError(null)
-    try {
-      await api.send('DELETE', `/api/roles/${role}`)
-      load()
-    } catch (e) {
-      setDeleteError(e instanceof ApiError ? e.message : t('error.generic'))
-    }
-  }
-
   const list = readArray<RoleDto>(roles) ?? []
   const all = allCommands(commands)
   const total = all.length
@@ -80,7 +72,7 @@ export function Roles(): React.JSX.Element {
   function commandsCell(role: RoleDto): string {
     const granted = grantedBy(role)
     if (granted === total && total > 0) {
-      return plural(t, 'roles.commandsAll', total, { total })
+      return t('roles.commandsAll', { total })
     }
     return t('roles.commandsSome', { granted, total })
   }
@@ -93,27 +85,23 @@ export function Roles(): React.JSX.Element {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-page font-semibold">{t('roles.title')}</h1>
-          {/* Gated on all three counts, not on the roles alone: a count nobody confirmed is
-              withheld, never rendered as 0. */}
-          {roles !== null && people !== null && commands !== null && (
-            <p className="text-meta-lg text-text/60">
-              {plural(t, 'roles.summary', list.length, {
-                roles: list.length, people, commands: total,
-              })}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => { setName(''); setAddError(null); setAdding(true) }}
-          className="rounded-md bg-accent px-3 py-2 font-medium text-accent-ink"
-        >
-          {t('roles.create')}
-        </button>
-      </div>
+      <PageHeader
+        title={t('roles.title')}
+        // Gated on all three counts, not on the roles alone: a count nobody confirmed is
+        // withheld, never rendered as 0.
+        subtitle={roles !== null && people !== null && commands !== null
+          ? plural(t, 'roles.summary', list.length, { roles: list.length, people, commands: total })
+          : undefined}
+        actions={(
+          <button
+            type="button"
+            onClick={() => { setName(''); setAddError(null); setAdding(true) }}
+            className="rounded-md bg-accent px-3 py-2 text-body font-medium text-accent-ink"
+          >
+            {t('roles.create')}
+          </button>
+        )}
+      />
 
       {error && <p role="alert" className={`text-body ${warn.text}`}>{t('error.generic')}</p>}
 
@@ -162,49 +150,45 @@ export function Roles(): React.JSX.Element {
               // is also the one holding everything, and testing isDefault first made the
               // wildcard-all warning unreachable there.
               const nameTone = patterns.includes('*') ? warn.text : isDefault ? ok.text : ''
+              const to = `/roles/${role.name}`
               return (
-                <li
-                  key={role.name}
-                  data-testid={`role-${role.name}`}
-                  className={`grid items-baseline gap-x-3 gap-y-1 p-3 ${COLUMNS}`}
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link to={`/roles/${role.name}`} className={`font-mono font-medium ${nameTone}`}>
-                      {role.name}
-                    </Link>
-                    {isDefault && <Chip label={t('roles.default')} tone="ok" />}
-                    {role.builtin && <Chip label={t('roles.builtin')} />}
+                // The grid lives on the inner div: a role on the <li> would erase its listitem role.
+                <li key={role.name} data-testid={`role-${role.name}`}>
+                  <div
+                    {...rowLink(navigate, to)}
+                    className={`grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 p-3 ${COLUMNS}`}
+                  >
+                    <div className="order-1 col-span-2 flex flex-wrap items-center gap-2 md:order-none md:col-span-1">
+                      <Link
+                        to={to}
+                        onClick={(e) => { e.stopPropagation() }}
+                        className={`font-mono font-medium ${nameTone}`}
+                      >
+                        {role.name}
+                      </Link>
+                      {isDefault && <Chip label={t('roles.default')} tone="ok" />}
+                      {role.builtin && <Chip label={t('roles.builtin')} />}
+                    </div>
+                    <span className="order-4 text-body text-text/70 md:order-none">
+                      {commands === null ? '' : commandsCell(role)}
+                    </span>
+                    <span className="order-5 truncate font-mono text-meta-lg text-text/60 before:content-['·\00a0'] md:order-none md:before:content-none">
+                      {wildcards.length === 0 ? '—' : wildcards.join(', ')}
+                    </span>
+                    <span className="order-2 text-right text-body text-text/70 md:order-none md:text-left">
+                      {plural(t, 'roles.holders', role.holders, { count: role.holders })}
+                    </span>
+                    <span aria-hidden className="order-6 text-right text-text/60 md:hidden">›</span>
+                    {isDefault && (
+                      <p className="order-3 col-span-3 text-body text-text/70 md:order-none md:col-span-5">{t('roles.defaultLead')}</p>
+                    )}
                   </div>
-                  <span className="text-body text-text/70">
-                    {commands === null ? '' : commandsCell(role)}
-                  </span>
-                  <span className="truncate font-mono text-meta-lg text-text/60">
-                    {wildcards.length === 0 ? '—' : wildcards.join(', ')}
-                  </span>
-                  <span className="text-body text-text/70">
-                    {plural(t, 'roles.holders', role.holders, { count: role.holders })}
-                  </span>
-                  {!isDefault && !role.builtin
-                    ? (
-                        <button
-                          type="button"
-                          onClick={() => { void remove(role.name) }}
-                          className="justify-self-start rounded-md border border-line px-3 py-1.5 text-body text-text/70 md:justify-self-end"
-                        >
-                          {t('action.delete')}
-                        </button>
-                      )
-                    : <span />}
-                  {isDefault && (
-                    <p className="text-body text-text/70 md:col-span-5">{t('roles.defaultLead')}</p>
-                  )}
                 </li>
               )
             })}
           </ul>
         </div>
       )}
-      {deleteError !== null && <p role="alert" className={`text-body ${crit.text}`}>{deleteError}</p>}
 
       <Sheet title={t('roles.createTitle')} open={adding} onClose={() => { setAdding(false) }}>
         <form onSubmit={(e) => { void add(e) }} className="space-y-3">

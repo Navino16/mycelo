@@ -14,6 +14,7 @@ import { readArray } from '../api/read.ts'
 import type { FormSchema, PluginDetailDto, SettingsWriteResult } from '../api/types.ts'
 import { Breadcrumb } from '../components/Breadcrumb.tsx'
 import { EmptyState } from '../components/EmptyState.tsx'
+import { PageHeader } from '../components/PageHeader.tsx'
 import { SecretField } from '../components/SecretField.tsx'
 import { StateBadge } from '../components/StateBadge.tsx'
 import { Tabs } from '../components/Tabs.tsx'
@@ -125,12 +126,17 @@ function typeWord(property: unknown, isSecret: boolean): StringKey {
   return 'pluginSettings.type.text'
 }
 
-/** Only a scalar default has a one-line rendering; an object or an array has none. */
+/**
+ * Only a scalar default has a one-line rendering; an object or an array has none. An empty
+ * string is not a default worth showing, but `0` and `false` are — the test is emptiness, not
+ * truthiness.
+ */
 function defaultWord(property: unknown): string | undefined {
   if (!isPlainObject(property)) return undefined
   const value = property.default
   const scalar = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
-  return scalar ? String(value) : undefined
+  if (!scalar || value === '') return undefined
+  return String(value)
 }
 
 /** 2c's right column: the type word, then the rank — `required`, or the default it falls back to. */
@@ -152,7 +158,7 @@ function metaLine(formContext: unknown, id: string): string | undefined {
 
 /**
  * The shadcn field template plus 2c's meta line. Mirrors the vendor's structure, including
- * the additional-properties wrapper and the checkbox exception that owns its own label.
+ * the additional-properties wrapper.
  */
 function FieldTemplate(props: FieldTemplateProps<Settings>): React.JSX.Element {
   const t = useT()
@@ -170,14 +176,13 @@ function FieldTemplate(props: FieldTemplateProps<Settings>): React.JSX.Element {
   const meta = schema.type === 'array'
     ? undefined
     : metaLine(context, id) ?? (schema.type === 'object' ? undefined : metaFor(t, schema, required === true, false))
-  const isCheckbox = getUiOptions(uiSchema).widget === 'checkbox'
   // The object wrapping the whole form is itself a FieldTemplate call, with no label and no
   // meta: giving it the row's grid too would reserve a blank label column above every real row.
-  const isRow = (displayLabel === true && !isCheckbox) || meta !== undefined
+  const isRow = displayLabel === true || meta !== undefined
   const rest = (
     <>
       {children}
-      {displayLabel === true && rawDescription !== undefined && rawDescription !== '' && !isCheckbox && (
+      {displayLabel === true && rawDescription !== undefined && rawDescription !== '' && (
         <span className="text-meta-lg text-text/60">{description}</span>
       )}
       {errors}
@@ -208,7 +213,7 @@ function FieldTemplate(props: FieldTemplateProps<Settings>): React.JSX.Element {
           className="grid gap-2 py-4 md:grid-cols-[18rem_minmax(0,1fr)] md:gap-4 md:border-b md:border-line-soft"
         >
           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2 md:flex-col md:items-start md:justify-start md:gap-1">
-            {displayLabel === true && !isCheckbox && (
+            {displayLabel === true && (
               // No fixed width survives an arbitrary plugin-authored title: wrap it inside
               // the column instead of letting it force the grid track wider.
               <label htmlFor={id} className="break-words text-body font-medium">{label}</label>
@@ -444,13 +449,14 @@ export function PluginSettings(): React.JSX.Element {
     <div className="space-y-4">
       <Breadcrumb trail={pluginTrail(t, name, detail?.kind)} />
 
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-mono text-page">{name}</h1>
-          {/* The enable route answers { ok, restartRequired }: folded in, or the badge reads
-              `Disabled` beside the switch that just reported the restart. */}
-          {detail !== null && <StateBadge state={enabledNow ? 'pending' : detail.state} />}
-        </div>
+      <PageHeader
+        title={<span className="font-mono">{name}</span>}
+        // The enable route answers { ok, restartRequired }: folded in, or the badge reads
+        // `Disabled` beside the switch that just reported the restart.
+        beside={detail === null ? undefined : <StateBadge state={enabledNow ? 'pending' : detail.state} />}
+      />
+
+      <div className="space-y-3">
         <Tabs tabs={tabs} active="configuration" onSelect={() => undefined} />
         {schema !== null && schema.available && (
           <p className="font-mono text-meta-lg text-text/60">
@@ -459,7 +465,7 @@ export function PluginSettings(): React.JSX.Element {
             })}
           </p>
         )}
-      </header>
+      </div>
 
       {error && <p role="alert" className={`text-body ${TONE_CLASSES.warn.text}`}>{t('error.generic')}</p>}
 

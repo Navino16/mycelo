@@ -23,13 +23,20 @@ export function KindSection(
   // arrival hides the dormant rows the state-first sort exists to surface.
   const [open, setOpen] = useState(true)
   const dormant = plugins.filter((p) => p.state === 'dormant').length
-  // The bare count for an empty kind (ruling F4): 'all germinated' is a claim about nothing,
-  // and I1 keeps the confirmed zero itself on screen.
-  const meta = plugins.length === 0
-    ? String(plugins.length)
-    : (dormant === 0
-        ? t('kind.metaAllWell', { count: plugins.length })
-        : plural(t, 'kind.meta', dormant, { count: plugins.length, dormant }))
+  const disabled = plugins.filter((p) => p.state === 'disabled').length
+  const germinated = plugins.filter((p) => p.state === 'germinated').length
+  // A bare count claims nothing: empty kind (F4, I1) or a state we have no word for (pending, unknown).
+  let meta = String(plugins.length)
+  if (dormant > 0 && disabled > 0) {
+    meta = t('kind.metaBoth', {
+      count: plugins.length,
+      dormant: plural(t, 'kind.partDormant', dormant, { n: dormant }),
+      disabled: plural(t, 'kind.partDisabled', disabled, { n: disabled }),
+    })
+  }
+  else if (dormant > 0) meta = plural(t, 'kind.meta', dormant, { count: plugins.length, dormant })
+  else if (disabled > 0) meta = plural(t, 'kind.metaDisabled', disabled, { count: plugins.length, disabled })
+  else if (plugins.length > 0 && germinated === plugins.length) meta = t('kind.metaAllWell', { count: plugins.length })
 
   return (
     <section className="space-y-2" data-testid={`kind-section-${kind}`}>

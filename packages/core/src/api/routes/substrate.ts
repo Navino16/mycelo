@@ -14,7 +14,7 @@ export interface SubstrateDto {
 // `bun start` path and the built `main`.
 const PACKAGE_JSON = fileURLToPath(new URL('../../../package.json', import.meta.url))
 
-function coreVersion(): string {
+export function coreVersion(): string {
   const parsed: unknown = JSON.parse(readFileSync(PACKAGE_JSON, 'utf8'))
   const version = (parsed as { version?: unknown }).version
   return typeof version === 'string' ? version : '0.0.0'

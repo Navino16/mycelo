@@ -11,7 +11,8 @@ import type { RoleDto, RuntimeHealth, SubstrateDto } from '../../src/api/types.t
 const UP = 14 * 86_400 + 3 * 3_600
 
 function Line(): React.JSX.Element {
-  return <span data-testid="line">{useUptimeLine() ?? 'nothing'}</span>
+  const line = useUptimeLine()
+  return <span data-testid="line">{line === null ? 'nothing' : `${line.version ?? '(none)'} | ${line.uptime}`}</span>
 }
 
 function withSubstrate(substrate: SubstrateDto | null): void {
@@ -20,24 +21,29 @@ function withSubstrate(substrate: SubstrateDto | null): void {
 }
 
 describe('useUptimeLine', () => {
-  // packages/core/package.json is version 0.0.0 until phase 9.8 cuts the real one, so the
-  // chrome would otherwise print `mycelo 0.0.0` on every deployment there has ever been.
-  it('shows the uptime alone while the version is the 0.0.0 placeholder', () => {
+  // `0.0.0` is an unreleased core's placeholder: printing `mycelo 0.0.0` is noise.
+  it('withholds the version while it is the 0.0.0 placeholder, keeping the uptime', () => {
     withSubstrate({ version: '0.0.0', startedAt: '2026-01-01', uptimeSeconds: UP })
 
-    expect(screen.getByTestId('line').textContent).toBe('up 14d 03h')
+    expect(screen.getByTestId('line').textContent).toBe('(none) | up 14d 03h')
   })
 
-  it('names a real version before the uptime', () => {
+  it('names a real version apart from the uptime', () => {
     withSubstrate({ version: '0.9.3', startedAt: '2026-01-01', uptimeSeconds: UP })
 
-    expect(screen.getByTestId('line').textContent).toBe('mycelo 0.9.3 · up 14d 03h')
+    expect(screen.getByTestId('line').textContent).toBe('mycelo 0.9.3 | up 14d 03h')
+  })
+
+  it('treats an empty version like the placeholder', () => {
+    withSubstrate({ version: '', startedAt: '2026-01-01', uptimeSeconds: UP })
+
+    expect(screen.getByTestId('line').textContent).toBe('(none) | up 14d 03h')
   })
 
   it('treats a missing version like the placeholder', () => {
     withSubstrate({ startedAt: '2026-01-01', uptimeSeconds: UP } as unknown as SubstrateDto)
 
-    expect(screen.getByTestId('line').textContent).toBe('up 14d 03h')
+    expect(screen.getByTestId('line').textContent).toBe('(none) | up 14d 03h')
   })
 
   // `up 0s` is indistinguishable from a fresh boot, which is the silent-when-wrong shape:
@@ -64,7 +70,7 @@ describe('useUptimeLine', () => {
     globalThis.localStorage?.setItem('mycelo.locale', 'fr')
     withSubstrate({ version: '0.9.3', startedAt: '2026-01-01', uptimeSeconds: 2 * 86_400 })
 
-    expect(screen.getByTestId('line').textContent).toBe('mycelo 0.9.3 · actif depuis 2j 00h')
+    expect(screen.getByTestId('line').textContent).toBe('mycelo 0.9.3 | actif depuis 2j 00h')
   })
 })
 

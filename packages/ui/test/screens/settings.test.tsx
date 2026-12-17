@@ -1,11 +1,17 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { MemoryRouter, Route, Routes } from 'react-router'
+import { ChromeContext } from '../../src/chrome.tsx'
 import { TONE_CLASSES } from '../../src/components/tone.ts'
+import { HealthContext } from '../../src/health.tsx'
 import { I18nProvider } from '../../src/i18n.tsx'
 import { SecretField } from '../../src/components/SecretField.tsx'
 import { PluginSettings } from '../../src/screens/PluginSettings.tsx'
+import type { ChromeValue } from '../../src/chrome.tsx'
 import type { FormSchema, PluginDetailDto, SettingsWriteResult } from '../../src/api/types.ts'
+
+const CHROME: ChromeValue = { substrate: null, counts: null, host: '' }
+const HEALTH = { health: null, error: false, refresh: () => Promise.resolve() }
 
 /**
  * The widget renders the bare input; the field template renders the label. The test stands in
@@ -144,6 +150,25 @@ const RICH: FormSchema = {
   },
 }
 
+/**
+ * Every `default` shape task 7 has to tell apart: absent, empty string, `false` and a real
+ * value — `''` and `false` are both falsy, only `''` is not a default worth showing.
+ */
+const DEFAULTS: FormSchema = {
+  available: true,
+  secrets: [],
+  schema: {
+    type: 'object',
+    properties: {
+      plain: { type: 'string', title: 'Plain' },
+      token: { type: 'string', title: 'Token', default: '' },
+      enabled: { type: 'boolean', title: 'Enabled', default: false },
+      retries: { type: 'number', title: 'Retries', default: 0 },
+      url: { type: 'string', title: 'URL', default: 'http://x' },
+    },
+  },
+}
+
 const GERMINATED: PluginDetailDto = {
   name: 'vault', kind: 'enzyme', commands: ['vault'], state: 'germinated', enabled: true, scopes: [],
 }
@@ -194,9 +219,13 @@ function mockVault(options: Options): { calls: Call[] } {
 function renderSettings(): void {
   render(
     <I18nProvider>
-      <MemoryRouter initialEntries={['/plugins/vault/settings']}>
-        <Routes><Route path="/plugins/:name/settings" element={<PluginSettings />} /></Routes>
-      </MemoryRouter>
+      <HealthContext value={HEALTH}>
+        <ChromeContext value={CHROME}>
+          <MemoryRouter initialEntries={['/plugins/vault/settings']}>
+            <Routes><Route path="/plugins/:name/settings" element={<PluginSettings />} /></Routes>
+          </MemoryRouter>
+        </ChromeContext>
+      </HealthContext>
     </I18nProvider>,
   )
 }
@@ -406,6 +435,32 @@ describe('the generated settings form', () => {
     expect(screen.queryByText('Something went wrong')).toBeNull()
   })
 
+  // The message belongs to the input column of its own field's row, beside the control, and
+  // not to the label column nor to another field's row.
+  it('places the field message in the input column of its own row', async () => {
+    mockVault({
+      schema: URL_AND_LABEL,
+      settings: { url: 'http://x', label: 'a' },
+      putResult: {
+        status: 400,
+        body: { error: { message: 'refused', detail: [{ key: 'url', messages: ['must start with http://'] }] } },
+      },
+    })
+    renderSettings()
+
+    await waitFor(() => { expect(screen.getByLabelText('URL')).toBeDefined() })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const message = await screen.findByText('must start with http://')
+    const row = screen.getByLabelText('URL').closest<HTMLElement>('[data-testid="field-row"]')
+    expect(row).not.toBeNull()
+    const [labelColumn, inputColumn] = Array.from(row?.children ?? [])
+    expect(inputColumn?.contains(message)).toBe(true)
+    expect(labelColumn?.contains(message)).toBe(false)
+    const other = screen.getByLabelText('Label').closest<HTMLElement>('[data-testid="field-row"]')
+    expect(within(other as HTMLElement).queryByText('must start with http://')).toBeNull()
+  })
+
   // Task 12: the server now sends whole sentences, so there is no message-less case of its
   // own any more. What can still cross the wire malformed is a non-string entry in `messages`
   // (a proxy, a version skew) — the filter must drop it, not render it literally.
@@ -492,6 +547,19 @@ describe('the generated settings form', () => {
 
     await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>('switch').disabled).toBe(false) })
     expect(screen.queryByText(/Cannot be switched on/)).toBeNull()
+  })
+
+  it('refuses the switch in French, in the catalogue\'s own words', async () => {
+    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+    try {
+      mockVault({ schema: REQUIRING, detail: DISABLED, settings: {} })
+      renderSettings()
+
+      await screen.findByLabelText('URL')
+      expect(screen.getByText(/Impossible à activer : url requis et non renseigné\./)).toBeDefined()
+    } finally {
+      globalThis.localStorage?.removeItem('mycelo.locale')
+    }
   })
 
   // config/lifecycle.ts refuses on the STORED settings, so a typed-but-unsaved value opening the
@@ -754,6 +822,18 @@ describe("the generated form's page frame", () => {
     expect(screen.getByRole('button', { name: 'Configuration' }).getAttribute('aria-pressed')).toBe('true')
   })
 
+  // 2c draws the state badge 12 px from the name, not at the far end of the actions slot.
+  it('puts the state badge beside the title, outside the heading', async () => {
+    mockVault({ settings: { url: 'http://x', token: '\u2022\u2022\u2022\u2022' } })
+    renderSettings()
+
+    const badge = await screen.findByText('Germinated')
+    const heading = screen.getByRole('heading', { level: 1, name: 'vault' })
+    expect(heading.contains(badge)).toBe(false)
+    expect(badge.closest('[data-testid="pageheader-title"]')).toBe(heading.parentElement)
+    expect(badge.closest('[data-testid="pageheader-actions"]')).toBeNull()
+  })
+
   // Each sibling names its own panel: three links to the bare detail route all landed on
   // Diagnosis, and the count on the Commands tab makes the promise explicit.
   it('sends the Diagnosis tab to the diagnosis panel', async () => {
@@ -843,6 +923,44 @@ describe("the generated form's page frame", () => {
     expect(document.querySelectorAll(`label[for="${monitored.id}"]`)).toHaveLength(1)
   })
 
+  // Ruling 2c-R2: an empty-string default is no default, but a falsy scalar default (`false`,
+  // and by the same rule `0`) is a real one and must still render.
+  it('treats an empty-string default as no default, unlike a falsy one', async () => {
+    mockVault({ schema: DEFAULTS, detail: DISABLED, settings: {} })
+    renderSettings()
+
+    await waitFor(() => { expect(screen.getByLabelText('Plain')).toBeDefined() })
+    // `plain` (no default key) and `token` (default: '') both render the bare type word —
+    // the empty string must not show up as a rank of its own.
+    expect(screen.getAllByText('text')).toHaveLength(2)
+    expect(screen.getByText('yes/no · default false')).toBeDefined()
+    expect(screen.getByText('number · default 0')).toBeDefined()
+    expect(screen.getByText('text · default http://x')).toBeDefined()
+  })
+
+  it('says a described field once, whether or not the widget owns its label', async () => {
+    mockVault({
+      schema: {
+        available: true,
+        secrets: [],
+        schema: {
+          type: 'object',
+          properties: {
+            address: { type: 'string', title: 'Address', description: 'Where it lives' },
+            notify: { type: 'boolean', title: 'Notify', description: 'Ping me' },
+          },
+        },
+      },
+      detail: DISABLED,
+      settings: {},
+    })
+    renderSettings()
+
+    await waitFor(() => { expect(screen.getByLabelText('Address')).toBeDefined() })
+    expect(screen.getAllByText('Where it lives')).toHaveLength(1)
+    expect(screen.getAllByText('Ping me')).toHaveLength(1)
+  })
+
   // 2c-1: the artboard draws each field as a bordered row, label+meta left and the input
   // right at md, collapsing to one column below it.
   it('splits a field into a label column and an input column at md, with a hairline divider', async () => {
@@ -910,6 +1028,27 @@ describe("the generated form's page frame", () => {
 
     expect(await screen.findByText('Rejected by vault — nothing was saved')).toBeDefined()
     expect(screen.getByText(/1 of 2 fields failed validation on the server/)).toBeDefined()
+  })
+
+  it('words the rejection summary in French', async () => {
+    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+    try {
+      mockVault({
+        settings: { url: 'http://x', token: '\u2022\u2022\u2022\u2022' },
+        putResult: {
+          status: 400,
+          body: { error: { message: 'refused', detail: [{ key: 'url', messages: ['must start with http://'] }] } },
+        },
+      })
+      renderSettings()
+
+      await waitFor(() => { expect(screen.getByLabelText('URL')).toBeDefined() })
+      fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+      expect(await screen.findByText(/1 champs sur 2 ont été refusés par le serveur\./)).toBeDefined()
+    } finally {
+      globalThis.localStorage?.removeItem('mycelo.locale')
+    }
   })
 
   // The route throws before its transaction (routes/plugins.ts:247 vs :254), so a rejection

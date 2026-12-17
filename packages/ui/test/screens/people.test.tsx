@@ -1,9 +1,15 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { MemoryRouter } from 'react-router'
+import { ChromeContext } from '../../src/chrome.tsx'
+import { HealthContext } from '../../src/health.tsx'
 import { I18nProvider } from '../../src/i18n.tsx'
 import { DEBOUNCE_MS, People } from '../../src/screens/People.tsx'
+import type { ChromeValue } from '../../src/chrome.tsx'
 import type { PageDto, PersonDto, RoleDto } from '../../src/api/types.ts'
+
+const CHROME: ChromeValue = { substrate: null, counts: null, host: '' }
+const HEALTH = { health: null, error: false, refresh: () => Promise.resolve() }
 
 const realFetch = globalThis.fetch
 afterEach(() => { globalThis.fetch = realFetch })
@@ -34,6 +40,7 @@ function population(count = 128): PersonDto[] {
         ? [{ channel: 'signal', externalId: `+1555${String(n)}` }, { channel: 'discord', externalId: `d-${String(n)}` }]
         : [{ channel: 'signal', externalId: `+1555${String(n)}` }],
       reviewed: n % 9 !== 0,
+      firstSeen: '2026-03-04T12:00:00.000Z',
     }
   })
 }
@@ -100,7 +107,7 @@ function mockApi(options: {
 }
 
 function renderPeople(): void {
-  render(<I18nProvider><MemoryRouter><People /></MemoryRouter></I18nProvider>)
+  render(<I18nProvider><HealthContext value={HEALTH}><ChromeContext value={CHROME}><MemoryRouter><People /></MemoryRouter></ChromeContext></HealthContext></I18nProvider>)
 }
 
 /** The row's own checkbox, whose label is the person's display name. */
@@ -125,6 +132,39 @@ describe('the people list', () => {
     expect(screen.queryByText('Person 26')).toBeNull()
     expect(screen.getByText('128 known')).toBeDefined()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('withholds the known count until the list has answered', async () => {
+    mockApi({ fail: true })
+    renderPeople()
+
+    await screen.findByRole('alert')
+    expect(screen.queryByText(/known/)).toBeNull()
+  })
+
+  it('counts one person in the singular, in French too', async () => {
+    mockApi({ people: population(1) })
+    renderPeople()
+    expect(await screen.findByText('1 known')).toBeDefined()
+    cleanup()
+
+    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+    try {
+      mockApi({ people: population(1) })
+      renderPeople()
+      expect(await screen.findByText('1 connue')).toBeDefined()
+    } finally {
+      globalThis.localStorage?.removeItem('mycelo.locale')
+    }
+  })
+
+  it('gives the search field a fixed width from md, full width below', async () => {
+    mockApi()
+    renderPeople()
+
+    const tokens = (await screen.findByLabelText('Search')).className.split(/\s+/)
+    expect(tokens).toContain('w-full')
+    expect(tokens).toContain('md:w-80')
   })
 
   // Both columns are fetched by the old screen and rendered by nothing (§3 rows 17-18).
@@ -451,7 +491,7 @@ describe('the people list against an out-of-order response', () => {
   }
 
   function pageBody(page: number, name: string): PageDto<PersonDto> {
-    return { items: [{ id: name, displayName: name, roles: [], identities: [], reviewed: false }], page, perPage: 25, total: 150 }
+    return { items: [{ id: name, displayName: name, roles: [], identities: [], reviewed: false, firstSeen: '2026-03-04T12:00:00.000Z' }], page, perPage: 25, total: 150 }
   }
 
   /** The list request for a page, told apart from the never-reviewed count by its page param. */
@@ -493,7 +533,7 @@ describe('the people list under the docked bulk bar', () => {
   // the bar's 143 px above its bottom-16 offset, minus <main>'s own pb-20 (review M4).
   it('reserves room under the bar while a selection is live, and none once it is not', async () => {
     mockApi()
-    const { container } = render(<I18nProvider><MemoryRouter><People /></MemoryRouter></I18nProvider>)
+    const { container } = render(<I18nProvider><HealthContext value={HEALTH}><ChromeContext value={CHROME}><MemoryRouter><People /></MemoryRouter></ChromeContext></HealthContext></I18nProvider>)
 
     await screen.findByText('Person 1')
     const page = container.firstElementChild

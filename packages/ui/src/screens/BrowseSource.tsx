@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { api, ApiError } from '../api/client.ts'
 import { readArray } from '../api/read.ts'
 import { Breadcrumb } from '../components/Breadcrumb.tsx'
+import { rowLink } from '../components/rowLink.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
+import { PageHeader } from '../components/PageHeader.tsx'
 import { TONE_CLASSES } from '../components/tone.ts'
 import { useT } from '../i18n.tsx'
 import { pluginsByName } from '../plugins.ts'
@@ -22,6 +24,7 @@ function OfferRow(
   { id, offer, here }: { id: string, offer: SporeOffer, here: PluginDto | null | undefined },
 ): React.JSX.Element {
   const t = useT()
+  const navigate = useNavigate()
   // `undefined` is "the join answered and does not know this name"; `null` is "the join was
   // refused", which must say nothing rather than claim it is not installed.
   const note = here === null
@@ -30,16 +33,24 @@ function OfferRow(
       ? { text: t('browse.notInstalled'), tone: 'idle' as const }
       : isNewerStrain(offer.strain, here.strain ?? '')
         ? { text: t('browse.update', { strain: here.strain ?? '' }), tone: 'ok' as const }
-        : { text: t('browse.installedState', { state: t(`state.${here.state}` as StringKey).toLowerCase() }), tone: 'idle' as const }
+        : {
+            text: t('browse.installedState', { state: t(`state.${here.state}` as StringKey).toLowerCase() }),
+            tone: here.state === 'germinated' ? null : 'warn' as const,
+          }
+
+  const to = `/sources/${id}/spores/${offer.name}`
 
   return (
-    <li
-      data-testid={`offer-${offer.name}`}
-      className="grid items-baseline gap-x-3 gap-y-1 p-3 md:grid-cols-[minmax(0,2fr)_6rem_minmax(0,2fr)]"
-    >
-      <Link to={`/sources/${id}/spores/${offer.name}`} className="truncate font-mono">{offer.name}</Link>
-      <span className="font-mono text-meta-lg text-text/60">{offer.strain}</span>
-      {note !== null && <span className={`text-body ${TONE_CLASSES[note.tone].text}`}>{note.text}</span>}
+    // The grid lives on the inner div: a role on the <li> would erase its listitem role.
+    <li data-testid={`offer-${offer.name}`}>
+      <div
+        {...rowLink(navigate, to)}
+        className="grid cursor-pointer items-baseline gap-x-3 gap-y-1 p-3 md:grid-cols-[minmax(0,2fr)_6rem_minmax(0,2fr)]"
+      >
+        <Link to={to} onClick={(e) => { e.stopPropagation() }} className="truncate font-mono">{offer.name}</Link>
+        <span className="font-mono text-meta-lg text-text/60">{offer.strain}</span>
+        {note !== null && <span className={note.tone === null ? 'text-body' : `text-body ${TONE_CLASSES[note.tone].text}`}>{note.text}</span>}
+      </div>
     </li>
   )
 }
@@ -54,7 +65,7 @@ export function BrowseSource(): React.JSX.Element {
   // A 404 means the source answered and holds nothing to browse — a `local` driver says so in
   // a sentence — so only anything else is an unreachable source, whose own words go beneath
   // the design's sentence rather than replacing it.
-  const [offersError, setOffersError] = useState<{ unreachable: boolean, message?: string } | null>(null)
+  const [offersError, setOffersError] = useState<{ unreachable: boolean, message?: string, detail?: string } | null>(null)
   const [term, setTerm] = useState('')
   const [shown, setShown] = useState(PER_PAGE)
 
@@ -68,7 +79,12 @@ export function BrowseSource(): React.JSX.Element {
       (e: unknown) => {
         const message = e instanceof ApiError ? e.message : undefined
         const answered = e instanceof ApiError && e.status === 404
-        setOffersError({ unreachable: !answered, ...(message === undefined ? {} : { message }) })
+        const detail = e instanceof ApiError && typeof e.detail === 'string' ? e.detail : undefined
+        setOffersError({
+          unreachable: !answered,
+          ...(message === undefined ? {} : { message }),
+          ...(detail === undefined ? {} : { detail }),
+        })
       },
     )
     api.get<PluginGroups>('/api/plugins').then((v) => { setGroups(v) }, () => { setGroups(null) })
@@ -82,16 +98,12 @@ export function BrowseSource(): React.JSX.Element {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <header className="min-w-0 space-y-1">
-          <Breadcrumb trail={[{ label: t('sources.title'), to: '/sources' }]} />
-          {/* break-all over truncate: a filesystem path's distinguishing part is often its end. */}
-          <h1 className="break-all font-mono text-page">{source?.label ?? ''}</h1>
-          {offers !== null && (
-            <p className="text-meta-lg text-text/60">{t('sources.catalogue', { count: all.length })}</p>
-          )}
-        </header>
-        {offers !== null && all.length > 0 && (
+      <Breadcrumb trail={[{ label: t('sources.title'), to: '/sources' }]} />
+      <PageHeader
+        // break-all over truncate: a filesystem path's distinguishing part is often its end.
+        title={<span className="break-all font-mono">{source?.label ?? ''}</span>}
+        subtitle={offers !== null ? t('sources.catalogue', { count: all.length }) : undefined}
+        actions={offers !== null && all.length > 0 ? (
           <input
             type="search"
             value={term}
@@ -100,8 +112,8 @@ export function BrowseSource(): React.JSX.Element {
             onChange={(e) => { setTerm(e.target.value); setShown(PER_PAGE) }}
             className="w-full rounded-md border border-line bg-surface px-3 py-2 text-body md:w-70"
           />
-        )}
-      </div>
+        ) : undefined}
+      />
 
       {/* Priority, not both: a missing source (a stale bookmark, deleted elsewhere) is a
           different fault than a live one that cannot be reached, and only one alert renders. */}
@@ -113,6 +125,9 @@ export function BrowseSource(): React.JSX.Element {
           </p>
           {offersError.unreachable && offersError.message !== undefined && (
             <p className="font-mono text-body text-text/70">{offersError.message}</p>
+          )}
+          {offersError.detail !== undefined && (
+            <p className={`font-mono text-body ${TONE_CLASSES.warn.text}`}>{offersError.detail}</p>
           )}
         </div>
       )}

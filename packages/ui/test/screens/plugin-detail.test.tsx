@@ -1,10 +1,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { MemoryRouter, Route, Routes } from 'react-router'
+import { ChromeContext } from '../../src/chrome.tsx'
 import { HealthContext } from '../../src/health.tsx'
 import { I18nProvider } from '../../src/i18n.tsx'
 import { PluginDetail } from '../../src/screens/PluginDetail.tsx'
+import type { ChromeValue } from '../../src/chrome.tsx'
 import type { PluginDetailDto, RuntimeHealth } from '../../src/api/types.ts'
+
+const CHROME: ChromeValue = { substrate: null, counts: null, host: '' }
 
 const realFetch = globalThis.fetch
 afterEach(() => { globalThis.fetch = realFetch })
@@ -59,9 +63,11 @@ function renderDetail(health: RuntimeHealth | null = GERMINATED, at = '/plugins/
   render(
     <I18nProvider>
       <HealthContext value={{ health, error: false, refresh: () => Promise.resolve() }}>
-        <MemoryRouter initialEntries={[at]}>
-          <Routes><Route path="/plugins/:name" element={<PluginDetail />} /></Routes>
-        </MemoryRouter>
+        <ChromeContext value={CHROME}>
+          <MemoryRouter initialEntries={[at]}>
+            <Routes><Route path="/plugins/:name" element={<PluginDetail />} /></Routes>
+          </MemoryRouter>
+        </ChromeContext>
       </HealthContext>
     </I18nProvider>,
   )
@@ -200,6 +206,17 @@ describe('the dormant plugin detail, as 1c draws it', () => {
 
     const badge = await screen.findByText('Dormant')
     expect(badge.getAttribute('data-tone')).toBe('warn')
+  })
+
+  // 1c-desktop draws the badge beside the name, on the title row (whole-branch review I2).
+  it('puts the badge beside the title, outside the heading', async () => {
+    serve(DORMANT)
+    renderDetail()
+
+    const badge = await screen.findByText('Dormant')
+    const heading = screen.getByRole('heading', { level: 1, name: 'radarr' })
+    expect(heading.contains(badge)).toBe(false)
+    expect(badge.closest('[data-testid="pageheader-title"]')).toBe(heading.parentElement)
   })
 
   // R3, design note 1c: "Dormant never appears without a literal cause line next to it."
@@ -363,6 +380,30 @@ describe('the dormant plugin detail, as 1c draws it', () => {
 
     await waitFor(() => { expect(screen.getByText('Dormant')).toBeDefined() })
     expect(screen.queryByRole('button', { name: 'Retry germination' })).toBeNull()
+  })
+
+  it('offers the retry and no Disable for a disabled plugin while the runtime is degraded', async () => {
+    serve({ ...DORMANT, enabled: false, state: 'disabled' })
+    renderDetail(DEGRADED)
+
+    expect(await screen.findByRole('button', { name: 'Retry germination' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Disable' })).toBeNull()
+  })
+
+  it('renders no actions block for a disabled plugin while the runtime is germinated', async () => {
+    serve({ ...DORMANT, enabled: false, state: 'disabled' })
+    renderDetail(GERMINATED)
+
+    await screen.findByRole('heading', { level: 1, name: 'radarr' })
+    expect(screen.queryByTestId('pageheader-actions')).toBeNull()
+  })
+
+  it('keeps the page header, the name as its title, while the plugin is not loaded', async () => {
+    serveError()
+    renderDetail()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'radarr' })).toBeDefined()
+    expect(screen.getByTestId('pageheader-pill')).toBeDefined()
   })
 
   it('retries germination while the runtime is degraded, through the route that allows it', async () => {

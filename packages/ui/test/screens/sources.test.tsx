@@ -1,12 +1,18 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { MemoryRouter } from 'react-router'
+import { ChromeContext } from '../../src/chrome.tsx'
+import { HealthContext } from '../../src/health.tsx'
 import { I18nProvider } from '../../src/i18n.tsx'
 import { Sources } from '../../src/screens/Sources.tsx'
+import type { ChromeValue } from '../../src/chrome.tsx'
 import type { SourceDto, SporeOffer } from '../../src/api/types.ts'
 
 const realFetch = globalThis.fetch
 afterEach(() => { globalThis.fetch = realFetch })
+
+const CHROME: ChromeValue = { substrate: null, counts: null, host: '' }
+const HEALTH = { health: null, error: false, refresh: () => Promise.resolve() }
 
 const OFFICIAL: SourceDto = {
   id: 1,
@@ -43,6 +49,10 @@ interface Options {
   /** Spore counts per source id; a missing id makes that source's listing refuse. */
   catalogues?: Record<number, number>
   patchRefusal?: string
+  /** The `detail` an unreachable source's listing refusal carries. */
+  detail?: string
+  /** What the listing does once a PATCH has landed: answer, or refuse with no detail. */
+  afterPatch?: 'heal' | 'refuse-bare'
 }
 
 /**
@@ -52,6 +62,7 @@ interface Options {
 function mockApi(initial: readonly SourceDto[], opts: Options = {}): { calls: Call[] } {
   const calls: Call[] = []
   let list = [...initial]
+  let patched = false
   globalThis.fetch = mock((url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
@@ -61,9 +72,10 @@ function mockApi(initial: readonly SourceDto[], opts: Options = {}): { calls: Ca
 
     const spores = /^\/api\/sources\/(\d+)\/spores$/.exec(url)
     if (method === 'GET' && spores !== null) {
-      const count = opts.catalogues?.[Number(spores[1])]
+      const count = patched && opts.afterPatch === 'heal' ? 5 : opts.catalogues?.[Number(spores[1])]
+      const detail = patched && opts.afterPatch === 'refuse-bare' ? undefined : opts.detail
       return Promise.resolve(count === undefined
-        ? json({ error: { message: 'could not be read' } }, 400)
+        ? json({ error: { message: 'could not be read', ...(detail === undefined ? {} : { detail }) } }, 400)
         : json(offers(count)))
     }
 
@@ -78,6 +90,7 @@ function mockApi(initial: readonly SourceDto[], opts: Options = {}): { calls: Ca
       if (opts.patchRefusal !== undefined) {
         return Promise.resolve(json({ error: { message: opts.patchRefusal } }, 409))
       }
+      patched = true
       const id = Number(patch[1])
       list = list.map((s) => (s.id === id ? { ...s, ...body as object } : s))
       const saved = list.find((s) => s.id === id)
@@ -93,7 +106,7 @@ function mockApi(initial: readonly SourceDto[], opts: Options = {}): { calls: Ca
 }
 
 function renderSources(): void {
-  render(<I18nProvider><MemoryRouter><Sources /></MemoryRouter></I18nProvider>)
+  render(<I18nProvider><HealthContext value={HEALTH}><ChromeContext value={CHROME}><MemoryRouter><Sources /></MemoryRouter></ChromeContext></HealthContext></I18nProvider>)
 }
 
 async function openEdit(id: number): Promise<HTMLElement> {
@@ -103,6 +116,16 @@ async function openEdit(id: number): Promise<HTMLElement> {
 }
 
 describe('the sources list', () => {
+  // 2g, 2i, 1b, 2d and 2f draw the header's primary at its neighbours' 13 px, not the 16 px default.
+  it('sizes the header primary at text-body', async () => {
+    mockApi([OFFICIAL])
+    renderSources()
+
+    const button = await screen.findByRole('button', { name: 'Add a source' })
+    expect(button.closest('[data-testid="pageheader-actions"]')).not.toBeNull()
+    expect(button.className.split(/\s+/)).toContain('text-body')
+  })
+
   it('says something went wrong when the fetch fails, rather than staying blank', async () => {
     globalThis.fetch = mock(() => Promise.resolve(json({ error: { message: 'x' } }, 500)))
     renderSources()
@@ -178,7 +201,7 @@ describe('the sources list', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     // The summary is withheld, never under-summed: `2 registries · 61 spores visible` while
     // one source has not answered is a wrong number with no marker on it.
-    expect(screen.queryByText(/registries · \d+ spores visible/)).toBeNull()
+    expect(screen.queryByText(/registries ·/)).toBeNull()
   })
 
   // Discriminates withholding from never rendering: the same table with every count in
@@ -197,6 +220,76 @@ describe('the sources list', () => {
 
     await waitFor(() => { expect(screen.getByText('1 registry · 1 spores visible')).toBeDefined() })
     expect(within(screen.getByTestId('source-1')).getByText('1 spore')).toBeDefined()
+  })
+
+  it('shows the detail the core gave for the source that cannot answer, on its own row', async () => {
+    const detail = 'GitHub answered 403 for /tags?per_page=100: the rate limit is exhausted, resetting at 2026-09-14T14:35:39.000Z; a token on this source raises it from 60 to 5000 requests an hour'
+    mockApi([OFFICIAL, THIRD_PARTY], { catalogues: { 1: 61 }, detail })
+    renderSources()
+
+    const line = await within(await screen.findByTestId('source-2')).findByText(detail)
+    const row = screen.getByTestId('source-2')
+    expect(line.parentElement).toBe(row)
+    expect(line.className.split(/\s+/)).toContain('col-span-full')
+    expect(line.className.split(/\s+/)).toContain('text-warn')
+    expect(line.className.split(/\s+/)).toContain('order-5')
+    expect(line.className.split(/\s+/)).toContain('md:order-none')
+    expect(line.className.split(/\s+/)).toContain('break-words')
+    expect(within(screen.getByTestId('source-1')).queryByText(detail)).toBeNull()
+    expect(screen.getByText(/An unreachable source blocks installing/)).toBeDefined()
+  })
+
+  it('keeps the detail of every unreachable source, not only the last to answer', async () => {
+    mockApi([OFFICIAL, THIRD_PARTY], { detail: 'the rate limit is exhausted' })
+    renderSources()
+
+    await waitFor(() => { expect(screen.getAllByText('the rate limit is exhausted')).toHaveLength(2) })
+    expect(within(screen.getByTestId('source-1')).getByText('the rate limit is exhausted')).toBeDefined()
+    expect(within(screen.getByTestId('source-2')).getByText('the rate limit is exhausted')).toBeDefined()
+  })
+
+  it('ignores a detail that is not a string', async () => {
+    mockApi([OFFICIAL, THIRD_PARTY], { catalogues: { 1: 61 }, detail: 42 as unknown as string })
+    renderSources()
+
+    await waitFor(() => { expect(within(screen.getByTestId('source-1')).getByText('61 spores')).toBeDefined() })
+    expect(screen.getByTestId('source-2').children).toHaveLength(5)
+  })
+
+  it('fires no count request when a local source is saved', async () => {
+    const { calls } = mockApi([LOCAL])
+    renderSources()
+    const sheet = await openEdit(4)
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => { expect(calls.some((c) => c.method === 'PATCH')).toBe(true) })
+    await waitFor(() => { expect(within(sheet).getByLabelText(/Token/)).toBeDefined() })
+    expect(calls.filter((c) => c.url.endsWith('/spores'))).toHaveLength(0)
+  })
+
+  it.each(['heal', 'refuse-bare'] as const)('drops the stale detail once a save recounts the source (%s)', async (afterPatch) => {
+    const { calls } = mockApi([THIRD_PARTY], { detail: 'the rate limit is exhausted', afterPatch })
+    renderSources()
+    expect(await screen.findByText('the rate limit is exhausted')).toBeDefined()
+    const sheet = await openEdit(2)
+
+    fireEvent.change(within(sheet).getByLabelText(/Token/), { target: { value: 'brand-new-token' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => { expect(calls.filter((c) => c.url === '/api/sources/2/spores')).toHaveLength(2) })
+    await waitFor(() => { expect(screen.queryByText('the rate limit is exhausted')).toBeNull() })
+    if (afterPatch === 'heal') expect(await screen.findByText('5 spores')).toBeDefined()
+  })
+
+  it('renders nothing in the catalogue cell when the refusal has no detail', async () => {
+    mockApi([OFFICIAL, THIRD_PARTY], { catalogues: { 1: 61 } })
+    renderSources()
+
+    await waitFor(() => { expect(within(screen.getByTestId('source-1')).getByText('61 spores')).toBeDefined() })
+    const row = screen.getByTestId('source-2')
+    expect(row.children).toHaveLength(5)
+    expect(row.children[3]?.textContent).toBe('')
   })
 
   it('says what an unreachable source does and does not block', async () => {
@@ -258,6 +351,29 @@ describe("the sources list's header and phone template", () => {
     const locationClasses = location.className.split(/\s+/)
     expect(locationClasses).toContain('col-span-2')
     expect(locationClasses).toContain('md:col-span-1')
+    expect(locationClasses).toContain('order-2')
+    expect(locationClasses).toContain('md:order-none')
+
+    // Every sibling after the pill spans both columns: the catalogue cell and the edit button
+    // too, not only the first one.
+    const catalogue = within(row).getByText('61 spores').className.split(/\s+/)
+    const edit = within(row).getByRole('button', { name: 'Edit' }).className.split(/\s+/)
+    for (const classes of [catalogue, edit]) {
+      expect(classes).toContain('col-span-2')
+      expect(classes).toContain('md:col-span-1')
+    }
+  })
+
+  // 'Source' and 'Catalogue' read the same in both languages; 'Git URL' and 'Trust' do not.
+  it('renders the four column headings in French', async () => {
+    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+    try {
+      mockApi([OFFICIAL], { catalogues: { 1: 61 } })
+      renderSources()
+
+      const header = await screen.findByTestId('sources-header')
+      expect(Array.from(header.children, (c) => c.textContent)).toEqual(['Source', 'URL git', 'Confiance', 'Catalogue', ''])
+    } finally { globalThis.localStorage?.removeItem('mycelo.locale') }
   })
 })
 
@@ -415,7 +531,7 @@ describe('a source there is nothing to browse', () => {
   // row linked to a route that can only fail — and it is the first row an operator meets.
   it('renders a local directory as text, never as a link into a route that must fail', async () => {
     mockApi([LOCAL])
-    render(<I18nProvider><MemoryRouter><Sources /></MemoryRouter></I18nProvider>)
+    render(<I18nProvider><HealthContext value={HEALTH}><ChromeContext value={CHROME}><MemoryRouter><Sources /></MemoryRouter></ChromeContext></HealthContext></I18nProvider>)
 
     const row = await screen.findByTestId('source-4')
     expect(within(row).getByText('local-spores')).toBeDefined()
@@ -424,7 +540,7 @@ describe('a source there is nothing to browse', () => {
 
   it('says why the row has no catalogue count instead of leaving the cell blank', async () => {
     mockApi([LOCAL])
-    render(<I18nProvider><MemoryRouter><Sources /></MemoryRouter></I18nProvider>)
+    render(<I18nProvider><HealthContext value={HEALTH}><ChromeContext value={CHROME}><MemoryRouter><Sources /></MemoryRouter></ChromeContext></HealthContext></I18nProvider>)
 
     const row = await screen.findByTestId('source-4')
     expect(within(row).getByText('its spores are already installed')).toBeDefined()
@@ -433,7 +549,7 @@ describe('a source there is nothing to browse', () => {
   // The control: a git registry is browsable and keeps its link.
   it('keeps the link on a git source', async () => {
     mockApi([OFFICIAL], { catalogues: { 1: 3 } })
-    render(<I18nProvider><MemoryRouter><Sources /></MemoryRouter></I18nProvider>)
+    render(<I18nProvider><HealthContext value={HEALTH}><ChromeContext value={CHROME}><MemoryRouter><Sources /></MemoryRouter></ChromeContext></HealthContext></I18nProvider>)
 
     const row = await screen.findByTestId('source-1')
     expect(within(row).getByRole('link').getAttribute('href')).toBe('/sources/1')
@@ -450,7 +566,7 @@ describe('a source there is nothing to browse', () => {
       { id: 5, label: labelA, driver: 'local', location: labelA, official: false, enabled: true },
       { id: 6, label: labelB, driver: 'local', location: labelB, official: false, enabled: true },
     ])
-    render(<I18nProvider><MemoryRouter><Sources /></MemoryRouter></I18nProvider>)
+    render(<I18nProvider><HealthContext value={HEALTH}><ChromeContext value={CHROME}><MemoryRouter><Sources /></MemoryRouter></ChromeContext></HealthContext></I18nProvider>)
 
     const rowA = await screen.findByTestId('source-5')
     const rowB = await screen.findByTestId('source-6')
