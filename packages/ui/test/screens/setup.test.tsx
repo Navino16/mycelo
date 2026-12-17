@@ -1,10 +1,19 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { I18nProvider } from '../../src/i18n.tsx'
 import { Setup } from '../../src/screens/Setup.tsx'
 
 const realFetch = globalThis.fetch
 afterEach(() => { globalThis.fetch = realFetch })
+
+function setupState(state: object): typeof fetch {
+  return mock(() => Promise.resolve(new Response(JSON.stringify(state), {
+    headers: { 'content-type': 'application/json' },
+  })))
+}
+
+// Setup asks GET /api/setup for the version on mount; no test may reach the real network.
+beforeEach(() => { globalThis.fetch = setupState({ required: true }) })
 
 function renderSetup(): void {
   render(<I18nProvider><Setup onDone={() => undefined} /></I18nProvider>)
@@ -44,14 +53,17 @@ describe('the setup wizard', () => {
   // The server refuses under 8 characters. A form that only learns this from a 400 makes the
   // operator's first act a failure, so the rule is visible and the button never fires.
   it('refuses a short password before asking the server, and says why', () => {
-    const sent = mock(() => Promise.resolve(new Response('{}')))
-    globalThis.fetch = sent
+    const methods: (string | undefined)[] = []
+    globalThis.fetch = mock((_url: string, init?: RequestInit) => {
+      methods.push(init?.method)
+      return Promise.resolve(new Response('{}'))
+    }) as unknown as typeof fetch
     renderSetup()
 
     fill('owner', 'short', 'short')
     fireEvent.click(submitButton())
 
-    expect(sent).not.toHaveBeenCalled()
+    expect(methods).not.toContain('POST')
     expect(screen.getByText('At least 8 characters.')).toBeDefined()
   })
 
@@ -97,6 +109,27 @@ describe('the setup wizard', () => {
     expect(screen.getByText(globalThis.location.host)).toBeDefined()
   })
 
+  // 2a-R2: the eyebrow names the version, which /api/setup serves while setup is required.
+  it('names the core version beside the host, in the operator’s language', async () => {
+    globalThis.localStorage.setItem('mycelo.locale', 'fr')
+    globalThis.fetch = setupState({ required: true, version: '0.1.0' })
+    renderSetup()
+
+    expect(await screen.findByText(`mycelo 0.1.0 · ${globalThis.location.host}`)).toBeDefined()
+    expect(screen.getByText('Créer le compte propriétaire')).toBeDefined()
+  })
+
+  it('keeps the host alone while the version is the 0.0.0 placeholder', async () => {
+    const answered = setupState({ required: true, version: '0.0.0' })
+    globalThis.fetch = answered
+    renderSetup()
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(answered).toHaveBeenCalled()
+    expect(screen.getByText(globalThis.location.host)).toBeDefined()
+    expect(screen.queryByText(/0\.0\.0/)).toBeNull()
+  })
+
   it('sends the credentials once the form is valid', async () => {
     const calls: [string, RequestInit][] = []
     globalThis.fetch = mock((url: string, init: RequestInit) => {
@@ -111,8 +144,9 @@ describe('the setup wizard', () => {
     fireEvent.click(submitButton())
     await Promise.resolve()
 
-    const body = calls[0]?.[1].body
-    expect(calls[0]?.[0]).toBe('/api/setup')
+    const post = calls.find(([, init]) => init.method === 'POST')
+    const body = post?.[1].body
+    expect(post?.[0]).toBe('/api/setup')
     expect(JSON.parse(typeof body === 'string' ? body : '')).toEqual({
       username: 'owner', password: 'a-long-enough-one',
     })

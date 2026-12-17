@@ -63,6 +63,7 @@ export const en = {
   'setup.mismatch': 'The two passwords do not match.',
   'setup.show': 'Show',
   'setup.hide': 'Hide',
+  'setup.versionHost': 'mycelo {version} · {host}',
   'login.title': 'Sign in',
   'login.submit': 'Sign in',
   'login.failed': 'Those credentials were refused.',

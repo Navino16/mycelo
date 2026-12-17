@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, ApiError } from '../api/client.ts'
+import type { SetupState } from '../api/types.ts'
+import { releasedVersion } from '../chrome.tsx'
 import { TONE_CLASSES } from '../components/tone.ts'
 import { useT } from '../i18n.tsx'
 
@@ -14,6 +16,11 @@ export function Setup({ onDone }: { onDone: () => void }): React.JSX.Element {
   const [repeat, setRepeat] = useState('')
   const [revealed, setRevealed] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [version, setVersion] = useState<string | null>(null)
+
+  useEffect(() => {
+    api.get<SetupState>('/api/setup').then((s) => { setVersion(releasedVersion(s.version)) }, () => undefined)
+  }, [])
 
   const mismatch = repeat !== '' && repeat !== password
   const valid = username !== '' && password.length >= MIN_PASSWORD && repeat === password
@@ -38,7 +45,9 @@ export function Setup({ onDone }: { onDone: () => void }): React.JSX.Element {
       className="mx-auto mt-16 w-full max-w-md space-y-4 rounded-xl border border-line bg-surface p-6"
     >
       {/* Setup renders outside Layout, hence outside ChromeProvider: no useChrome() here. */}
-      <p className="font-mono text-meta uppercase tracking-wide text-text/60">{globalThis.location.host}</p>
+      <p className="font-mono text-meta uppercase tracking-wide text-text/60">
+        {version === null ? globalThis.location.host : t('setup.versionHost', { version, host: globalThis.location.host })}
+      </p>
       <div className="space-y-1">
         <h1 className="text-page font-medium">{t('setup.title')}</h1>
         <p className="text-body text-text/70">{t('setup.lead')}</p>

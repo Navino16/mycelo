@@ -13,6 +13,7 @@ import { SESSION_COOKIE, closeSession, closeSessionsFor, openSession } from '../
 import { badRequest, conflict, notFound, unauthenticated } from '../errors.js'
 import { parseBody, requirePrincipalId } from '../parse.js'
 import { setSessionCookie } from '../cookies.js'
+import { coreVersion } from './substrate.js'
 
 // .trim() so a whitespace-only username is a 400 (§9) at the schema, never reaching the
 // store's own check — which would otherwise surface as a 409 (review finding, Important 3).
@@ -54,7 +55,13 @@ function ownerPrincipal(state: RuntimeState): string {
 }
 
 export function registerAuthRoutes(app: FastifyInstance, state: RuntimeState): void {
-  app.get('/api/setup', () => ({ required: !hasCredential(state.db) }))
+  // For the wizard's header (2a-R2) only: once an account exists, /api/substrate serves it
+  // behind a session, and an anonymous caller learns nothing.
+  const version = coreVersion()
+  app.get('/api/setup', () => {
+    const required = !hasCredential(state.db)
+    return { required, ...(required ? { version } : {}) }
+  })
 
   app.post('/api/setup', async (request, reply) => {
     const body = parseBody(setupSchema, request.body)

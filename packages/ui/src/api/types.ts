@@ -141,7 +141,7 @@ export interface ConfigDto {
 
 /** `GET /api/substrate` — api/routes/substrate.ts. */
 export interface SubstrateDto {
-  /** packages/core/package.json's version, verbatim. '0.0.0' until the core is released. */
+  /** packages/core/package.json's version, verbatim; `releasedVersion` hides a '0.0.0'. */
   version: string
   /** A serialized Date: when this process's RuntimeState was created. */
   startedAt: string
@@ -224,7 +224,11 @@ export interface InoculateOutcome {
 }
 
 /** `GET /api/setup`, the one route reachable before an account exists. */
-export interface SetupState { required: boolean }
+export interface SetupState {
+  required: boolean
+  /** The core's version, served only while setup is required. */
+  version?: string
+}
 
 /**
  * `GET /api/me` — a Principal plus what only the UI credential knows. `auth.ts:119` spreads the

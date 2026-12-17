@@ -68,6 +68,7 @@ export const fr: Record<StringKey, string> = {
   'setup.mismatch': 'Les deux mots de passe ne correspondent pas.',
   'setup.show': 'Afficher',
   'setup.hide': 'Masquer',
+  'setup.versionHost': 'mycelo {version} \u00b7 {host}',
   'login.title': 'Se connecter',
   'login.submit': 'Se connecter',
   'login.failed': 'Ces identifiants ont \u00e9t\u00e9 refus\u00e9s.',
