@@ -46,11 +46,21 @@ jobs:
             echo "::error::tag says $version, $name declares $actual"
             exit 1
           fi
+          private="$(npm pkg get private --workspace "$name" \
+            | node -pe "Object.values(JSON.parse(require('fs').readFileSync(0,'utf8')))[0] === true")"
           echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "private=$private" >> "$GITHUB_OUTPUT"
 
       # --provenance attaches a signed attestation linking the tarball to this commit
       # and workflow, which is what makes its origin verifiable by a consumer.
       - name: Publish
+        if: steps.target.outputs.private != 'true'
         env:
           NAME: ${{ steps.target.outputs.name }}
         run: npm publish --workspace "$NAME" --provenance
+
+      - name: Skip a private package
+        if: steps.target.outputs.private == 'true'
+        env:
+          NAME: ${{ steps.target.outputs.name }}
+        run: echo "::notice::$NAME is private, nothing to publish to npm"

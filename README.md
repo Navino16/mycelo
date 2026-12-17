@@ -60,7 +60,8 @@ pull request. CI, Renovate, labels and conventions come from the shared kit
 ## Releasing
 
 Each package is released on its own, from `develop`: there is no `main` branch and no `X.Y.Z`
-release. Only `@mycelo/septum` is published to npm so far.
+release. Only `@mycelo/septum` is published to npm so far: `@mycelo/core` is `private`, so it is
+tagged and released on GitHub like the others, and `publish.yml` skips the npm step for it.
 
 1. Bump the package's `version` and its `CHANGELOG.md` in a pull request, and merge it into
    `develop` before tagging: the squash replaces the branch's commits.
