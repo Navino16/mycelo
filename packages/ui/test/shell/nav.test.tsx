@@ -169,6 +169,13 @@ describe('the sidebar foot', () => {
     expect(screen.getByTestId('nav-desktop-controls')).toBeDefined()
   })
 
+  it('sets the controls apart from the version and the uptime, in the muted ink', () => {
+    renderNav({ substrate: SUBSTRATE })
+
+    expect(screen.getByTestId('nav-desktop-controls').className.split(/\s+/)).toContain('mb-2')
+    expect(screen.getByText('up 14d 03h').parentElement?.className.split(/\s+/)).toContain('text-text/50')
+  })
+
   // 1a-R1: language and theme moved out of the deleted chrome bar and into the sidebar.
   // They must not depend on /api/substrate: an operator switching language should not
   // need the uptime line to have loaded first.

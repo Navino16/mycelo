@@ -34,6 +34,12 @@ describe('useUptimeLine', () => {
     expect(screen.getByTestId('line').textContent).toBe('mycelo 0.9.3 | up 14d 03h')
   })
 
+  it('treats an empty version like the placeholder', () => {
+    withSubstrate({ version: '', startedAt: '2026-01-01', uptimeSeconds: UP })
+
+    expect(screen.getByTestId('line').textContent).toBe('(none) | up 14d 03h')
+  })
+
   it('treats a missing version like the placeholder', () => {
     withSubstrate({ startedAt: '2026-01-01', uptimeSeconds: UP } as unknown as SubstrateDto)
 

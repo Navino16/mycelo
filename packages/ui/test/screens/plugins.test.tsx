@@ -195,6 +195,28 @@ describe('the plugins list', () => {
         globalThis.localStorage?.removeItem('mycelo.locale')
       }
     })
+
+    it('agrees each count with its own noun in French, whichever of dormant and disabled is the plural', async () => {
+      globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+      try {
+        serve({
+          ...MIXED,
+          hypha: [
+            p('a', 'hypha', 'dormant'), p('b', 'hypha', 'dormant'), p('c', 'hypha', 'disabled'),
+          ],
+          enzyme: [
+            p('e', 'enzyme', 'dormant'), p('f', 'enzyme', 'disabled'), p('g', 'enzyme', 'disabled'),
+          ],
+        })
+        renderPlugins()
+
+        expect(await counter('hypha')).toMatch(/3 · 2 dormants · 1 désactivé⌄$/)
+        expect(await counter('enzyme')).toMatch(/3 · 1 dormant · 2 désactivés⌄$/)
+        expect(await counter('rhiza')).toMatch(/2 · 1 dormant⌄$/)
+      } finally {
+        globalThis.localStorage?.removeItem('mycelo.locale')
+      }
+    })
   })
 
   it('names the empty message inside the kind that has nothing, not just anywhere on screen', async () => {

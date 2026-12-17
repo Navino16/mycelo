@@ -1292,6 +1292,16 @@ describe("the attention table's phone template", () => {
     expect(tokens).toContain('md:pr-4')
   })
 
+  // The chevron is absolutely positioned: without `relative` on the row it anchors to the page.
+  it('anchors a decorative chevron to the middle of a pointer row', () => {
+    render(<I18nProvider><MemoryRouter><AttentionTable rows={ROWS} /></MemoryRouter></I18nProvider>)
+    const row = screen.getByTestId(`attention-${RADARR_ROW.name}`).firstElementChild
+    const chevron = screen.getByTestId('attention-chevron')
+    for (const token of ['relative', 'cursor-pointer']) expect(row?.className.split(/\s+/)).toContain(token)
+    for (const token of ['absolute', 'top-1/2', '-translate-y-1/2']) expect(chevron.className.split(/\s+/)).toContain(token)
+    expect(chevron.getAttribute('aria-hidden')).toBe('true')
+  })
+
   // Row 29: the artboard's phone line order is name / reason / state, not the built name / state /
   // reason / action. CSS `order` never mutates the DOM, so the tokens are the behaviour.
   it('orders the reason and state word ahead of the action on a phone, resetting at md', () => {
@@ -1417,5 +1427,19 @@ describe('an attention row navigates as a whole', () => {
     expect(path()).toBe('/')
     fireEvent.keyDown(screen.getByRole('link', { name: 'radarr' }), { key: 'Enter' })
     expect(path()).toBe('/')
+  })
+
+  it('ignores any other key on the row', () => {
+    renderRouted()
+    const row = screen.getByTestId('attention-radarr').firstElementChild as HTMLElement
+    expect(fireEvent.keyDown(row, { key: 'Tab' })).toBe(true)
+    expect(fireEvent.keyDown(row, { key: 'a' })).toBe(true)
+    expect(path()).toBe('/')
+  })
+
+  it.each(['Enter', ' '])('cancels the default action of %j, so Space does not scroll the page', (key) => {
+    renderRouted()
+    const row = screen.getByTestId('attention-radarr').firstElementChild as HTMLElement
+    expect(fireEvent.keyDown(row, { key })).toBe(false)
   })
 })

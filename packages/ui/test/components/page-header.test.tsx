@@ -123,6 +123,21 @@ describe('PageHeader', () => {
     }
   })
 
+  it('sizes the header rows: title group shrinkable, full-width phone rows, desktop pill last', () => {
+    renderHeader({ subtitle: 'up 14d 03h', actions: <button type="button">Search</button> })
+
+    const expected: [HTMLElement, string[]][] = [
+      [screen.getByTestId('pageheader-title'), ['min-w-0', 'md:flex-initial', 'items-baseline']],
+      [screen.getByTestId('pageheader-actions'), ['w-full', 'md:w-auto', 'md:flex-1']],
+      [screen.getByTestId('pageheader-pill'), ['md:order-3']],
+      [screen.getByTestId('pageheader-mobile-controls'), ['justify-end']],
+      [screen.getByText('up 14d 03h'), ['w-full', 'text-body']],
+    ]
+    for (const [element, tokens] of expected) {
+      for (const token of tokens) expect(element.className.split(/\s+/)).toContain(token)
+    }
+  })
+
   // RoleEditor's holder count wraps under the name at 390; centring put the pill between the
   // two lines, baseline keeps it on the h1's.
   it('aligns the phone row on the baseline, so the pill stays on the h1 line', () => {

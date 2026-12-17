@@ -366,6 +366,7 @@ describe('the consent moment', () => {
       expect(within(header).getByText('Portée')).toBeDefined()
       expect(within(header).getByText('Autorise')).toBeDefined()
       expect(within(header).getByText('Risque')).toBeDefined()
+      expect([...header.querySelectorAll('span')].map((s) => s.textContent)).toEqual(['', 'Portée', 'Autorise', 'Risque'])
 
       const row = table.querySelector('li')
       const rowColumns = row?.className.split(/\s+/).find((c) => c.startsWith('md:grid-cols-['))
