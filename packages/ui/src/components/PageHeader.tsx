@@ -19,7 +19,8 @@ export function PageHeader(
   const { counts } = useChrome()
 
   return (
-    <header className="flex flex-wrap items-center gap-3">
+    // Below md, baseline keeps the pill on the h1's line when `beside` wraps under it.
+    <header className="flex flex-wrap items-center gap-3 max-md:items-baseline">
       {/* flex-1 below md keeps the pill on the title's row however long the title is; min-w-0
           lets a long unbroken title (BrowseSource's path) wrap rather than overflow (row 14). */}
       <div
@@ -33,7 +34,7 @@ export function PageHeader(
       {actions !== undefined && (
         <div
           data-testid="pageheader-actions"
-          className="order-5 flex w-full items-center md:order-2 md:w-auto md:flex-1 md:justify-end"
+          className="order-5 flex w-full items-center md:order-2 md:w-auto md:flex-1 md:justify-end max-md:has-[>.hidden:only-child]:hidden"
         >
           {actions}
         </div>
@@ -52,9 +53,10 @@ export function PageHeader(
       </div>
 
       {/* No width gate: a caller whose subtitle duplicates something the sidebar foot already
-          shows (Overview's uptime) gates it itself, rather than every caller losing the line. */}
+          shows (Overview's uptime) gates it itself; these `has-` tokens, and the actions slot's,
+          drop a row whose only child is hidden at that width, or its flex gap would remain. */}
       {subtitle !== undefined && (
-        <p className="order-4 w-full text-body text-text/70">{subtitle}</p>
+        <p className="order-4 w-full text-body text-text/70 md:has-[>[class~='md:hidden']:only-child]:hidden">{subtitle}</p>
       )}
     </header>
   )

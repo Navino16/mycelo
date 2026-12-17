@@ -122,4 +122,27 @@ describe('PageHeader', () => {
       for (const token of tokens) expect(element.className.split(/\s+/)).toContain(token)
     }
   })
+
+  // RoleEditor's holder count wraps under the name at 390; centring put the pill between the
+  // two lines, baseline keeps it on the h1's.
+  it('aligns the phone row on the baseline, so the pill stays on the h1 line', () => {
+    renderHeader({ beside: <span>9 people hold this role</span> })
+
+    expect(screen.getByRole('banner').className.split(/\s+/)).toContain('max-md:items-baseline')
+  })
+
+  // A row whose only child is hidden at that width still takes a flex line, and its 12 px gap.
+  it('drops the subtitle row above md when its only child is md:hidden', () => {
+    renderHeader({ subtitle: <span className="md:hidden">up 14d 03h</span> })
+
+    const row = screen.getByText('up 14d 03h').parentElement
+    expect(row?.className.split(/\s+/)).toContain("md:has-[>[class~='md:hidden']:only-child]:hidden")
+  })
+
+  it('drops the actions row below md when its only child is hidden there', () => {
+    renderHeader({ actions: <div className="hidden md:flex">legend</div> })
+
+    expect(screen.getByTestId('pageheader-actions').className.split(/\s+/))
+      .toContain('max-md:has-[>.hidden:only-child]:hidden')
+  })
 })
