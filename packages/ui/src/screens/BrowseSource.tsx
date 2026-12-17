@@ -33,7 +33,10 @@ function OfferRow(
       ? { text: t('browse.notInstalled'), tone: 'idle' as const }
       : isNewerStrain(offer.strain, here.strain ?? '')
         ? { text: t('browse.update', { strain: here.strain ?? '' }), tone: 'ok' as const }
-        : { text: t('browse.installedState', { state: t(`state.${here.state}` as StringKey).toLowerCase() }), tone: 'idle' as const }
+        : {
+            text: t('browse.installedState', { state: t(`state.${here.state}` as StringKey).toLowerCase() }),
+            tone: here.state === 'germinated' ? 'ok' as const : 'warn' as const,
+          }
 
   const to = `/sources/${id}/spores/${offer.name}`
 

@@ -294,6 +294,28 @@ describe('what is already installed here', () => {
     expect(within(row).queryByText(/update/)).toBeNull()
   })
 
+  it('tells not-installed, installed and dormant apart by tone, and keeps the update tone', async () => {
+    serve({
+      offers: [...CATALOGUE, { name: 'enzyme-plain', strain: '1.0.0' }],
+      plugins: { ...HERE, enzyme: [...HERE.enzyme, plugin('enzyme-plain', { kind: 'enzyme', strain: '1.0.0' })] },
+    })
+    renderBrowse()
+
+    const tokens = async (row: string, text: string): Promise<string[]> => {
+      const el = await within(await screen.findByTestId(row)).findByText(text)
+      return el.className.split(/\s+/)
+    }
+    const absent = await tokens('offer-rhiza-tautulli', 'not installed')
+    const present = await tokens('offer-enzyme-plain', 'installed · germinated')
+    const dormant = await tokens('offer-enzyme-radarr-search', 'installed · dormant')
+    const update = await tokens('offer-rhiza-radarr', 'update · installed 1.8.4')
+    expect(absent).toContain('text-idle')
+    expect(present).toContain('text-ok')
+    expect(present).not.toContain('text-idle')
+    expect(dormant).toContain('text-warn')
+    expect(update).toContain('text-ok')
+  })
+
   // The join is decoration: a refused /api/plugins must cost the note, not the listing.
   it('still lists the offers when the installed-plugins join is refused', async () => {
     serve({ offers: CATALOGUE, pluginsFail: true })
