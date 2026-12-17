@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
-import type { Logger } from '@mycelo/septum'
+import { SEPTUM_VERSION, type Logger } from '@mycelo/septum'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
@@ -753,7 +753,8 @@ describe('inoculate', () => {
     const result = await inoculate(ctxOf(db, stubDriver(tarball), managedDir()), { sourceId: id, name: 'stale' })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.warnings.map((w) => w.messageKey)).toContain('inoculate.septumOutOfRange')
+    expect(result.warnings.find((w) => w.messageKey === 'inoculate.septumOutOfRange')?.params)
+      .toEqual({ name: 'stale', range: '^0.1', running: SEPTUM_VERSION })
     expect(getInstall(db, 'stale')?.enabled).toBe(false)
   })
 
