@@ -296,8 +296,15 @@ describe('what is already installed here', () => {
 
   it('tells not-installed, installed and dormant apart by tone, and keeps the update tone', async () => {
     serve({
-      offers: [...CATALOGUE, { name: 'enzyme-plain', strain: '1.0.0' }],
-      plugins: { ...HERE, enzyme: [...HERE.enzyme, plugin('enzyme-plain', { kind: 'enzyme', strain: '1.0.0' })] },
+      offers: [...CATALOGUE, { name: 'enzyme-plain', strain: '1.0.0' }, { name: 'enzyme-off', strain: '1.0.0' }],
+      plugins: {
+        ...HERE,
+        enzyme: [
+          ...HERE.enzyme,
+          plugin('enzyme-plain', { kind: 'enzyme', strain: '1.0.0' }),
+          plugin('enzyme-off', { kind: 'enzyme', strain: '1.0.0', state: 'disabled' }),
+        ],
+      },
     })
     renderBrowse()
 
@@ -310,8 +317,8 @@ describe('what is already installed here', () => {
     const dormant = await tokens('offer-enzyme-radarr-search', 'installed · dormant')
     const update = await tokens('offer-rhiza-radarr', 'update · installed 1.8.4')
     expect(absent).toContain('text-idle')
-    expect(present).toContain('text-ok')
-    expect(present).not.toContain('text-idle')
+    expect(present.filter((c) => ['text-ok', 'text-warn', 'text-idle'].includes(c))).toEqual([])
+    expect(await tokens('offer-enzyme-off', 'installed · disabled')).toContain('text-warn')
     expect(dormant).toContain('text-warn')
     expect(update).toContain('text-ok')
   })

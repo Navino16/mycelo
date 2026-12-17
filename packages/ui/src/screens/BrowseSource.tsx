@@ -35,7 +35,7 @@ function OfferRow(
         ? { text: t('browse.update', { strain: here.strain ?? '' }), tone: 'ok' as const }
         : {
             text: t('browse.installedState', { state: t(`state.${here.state}` as StringKey).toLowerCase() }),
-            tone: here.state === 'germinated' ? 'ok' as const : 'warn' as const,
+            tone: here.state === 'germinated' ? null : 'warn' as const,
           }
 
   const to = `/sources/${id}/spores/${offer.name}`
@@ -49,7 +49,7 @@ function OfferRow(
       >
         <Link to={to} onClick={(e) => { e.stopPropagation() }} className="truncate font-mono">{offer.name}</Link>
         <span className="font-mono text-meta-lg text-text/60">{offer.strain}</span>
-        {note !== null && <span className={`text-body ${TONE_CLASSES[note.tone].text}`}>{note.text}</span>}
+        {note !== null && <span className={note.tone === null ? 'text-body' : `text-body ${TONE_CLASSES[note.tone].text}`}>{note.text}</span>}
       </div>
     </li>
   )
