@@ -32,6 +32,7 @@ export const en = {
   'kind.metaOne': '{count} · {dormant} dormant',
   'kind.metaDisabled': '{count} · {disabled} disabled',
   'kind.metaDisabledOne': '{count} · {disabled} disabled',
+  'kind.metaBoth': '{count} · {dormant} dormant · {disabled} disabled',
   'kind.metaAllWell': '{count} · all germinated',
   'state.germinated': 'Germinated',
   'state.dormant': 'Dormant',

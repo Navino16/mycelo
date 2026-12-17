@@ -37,6 +37,7 @@ export const fr: Record<StringKey, string> = {
   'kind.metaOne': '{count} \u00b7 {dormant} dormant',
   'kind.metaDisabled': '{count} \u00b7 {disabled} d\u00e9sactiv\u00e9s',
   'kind.metaDisabledOne': '{count} \u00b7 {disabled} d\u00e9sactiv\u00e9',
+  'kind.metaBoth': '{count} \u00b7 dormants\u00a0: {dormant} \u00b7 d\u00e9sactiv\u00e9s\u00a0: {disabled}',
   'kind.metaAllWell': '{count} \u00b7 tous germ\u00e9s',
   'state.germinated': 'Germ\u00e9',
   'state.dormant': 'Dormant',

@@ -130,6 +130,13 @@ describe('the plugins list', () => {
       inhibitor: [],
       unknown: [],
     }
+    const OTHER: PluginGroups = {
+      hypha: [p('g', 'hypha', 'germinated'), p('h', 'hypha', 'dormant'), p('i', 'hypha', 'disabled')],
+      rhiza: [p('j', 'rhiza', 'germinated'), p('k', 'rhiza', 'pending')],
+      enzyme: [p('l', 'enzyme', 'disabled'), p('m', 'enzyme', 'disabled')],
+      inhibitor: [],
+      unknown: [],
+    }
     const counter = async (kind: string): Promise<string> => {
       const section = await screen.findByTestId(`kind-section-${kind}`)
       return within(section).getByRole('button').textContent
@@ -143,6 +150,31 @@ describe('the plugins list', () => {
       expect(await counter('rhiza')).toContain('2 · 1 dormant')
       expect(await counter('enzyme')).toContain('2 · 1 disabled')
       expect(await counter('enzyme')).not.toContain('all germinated')
+    })
+
+    it('reports dormant and disabled together, and claims nothing over a pending plugin', async () => {
+      serve(OTHER)
+      renderPlugins()
+
+      expect(await counter('hypha')).toContain('3 · 1 dormant · 1 disabled')
+      expect(await counter('rhiza')).toMatch(/\D2⌄$/)
+      expect(await counter('rhiza')).not.toContain('all germinated')
+      expect(await counter('enzyme')).toContain('2 · 2 disabled')
+    })
+
+    it('says the same in French', async () => {
+      globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+      try {
+        serve(OTHER)
+        renderPlugins()
+
+        expect(await counter('hypha')).toContain('3 · dormants\u00a0: 1 · désactivés\u00a0: 1')
+        expect(await counter('rhiza')).not.toContain('tous germés')
+        expect(await counter('rhiza')).toMatch(/\D2⌄$/)
+        expect(await counter('enzyme')).toContain('2 · 2 désactivés')
+      } finally {
+        globalThis.localStorage?.removeItem('mycelo.locale')
+      }
     })
 
     it('says so in French, where the bug was reported', async () => {
