@@ -25,7 +25,7 @@
     "tailwind-merge": "3.6.0"
   },
   "devDependencies": {
-    "@happy-dom/global-registrator": "20.11.15",
+    "@happy-dom/global-registrator": "21.0.4",
     "@mycelo/septum": "^1.0.0",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
