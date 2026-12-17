@@ -189,9 +189,12 @@ export function Overview(): React.JSX.Element {
             <span className="hidden md:inline">{t('overview.title')}</span>
           </>
         )}
-        // md:hidden: 1a-desktop draws this line in the sidebar foot, which Nav owns — the one
-        // subtitle that duplicates something already on screen above md.
-        subtitle={uptime === null ? undefined : <span className="md:hidden">{uptime}</span>}
+        // md:hidden: 1a-desktop draws this line in the sidebar foot instead.
+        subtitle={uptime === null ? undefined : (
+          <span className="font-mono text-meta-lg text-text/60 md:hidden">
+            {uptime.version === null ? uptime.uptime : t('chrome.line', { version: uptime.version, uptime: uptime.uptime })}
+          </span>
+        )}
         actions={state !== 'mute'
           ? <Search plugins={stats?.all ?? []} commands={body?.commands ?? []} />
           : undefined}
@@ -473,7 +476,7 @@ function Search(
       || c.declared.toLowerCase().includes(needle))
 
   return (
-    <div className="w-full md:w-65">
+    <div className="w-full md:w-80">
       <input
         type="search"
         value={term}

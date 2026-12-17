@@ -14,6 +14,7 @@ export const fr: Record<StringKey, string> = {
   'substrate.title': 'Substrat',
   'chrome.version': 'mycelo {version}',
   'chrome.uptime': 'actif depuis {uptime}',
+  'chrome.line': '{version} \u00b7 {uptime}',
   'uptime.d': 'j',
   'uptime.h': 'h',
   'uptime.m': 'min',

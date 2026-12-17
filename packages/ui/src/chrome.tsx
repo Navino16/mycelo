@@ -38,12 +38,19 @@ export function releasedVersion(version: unknown): string | null {
   return version
 }
 
+export interface UptimeLine {
+  /** `mycelo 0.9.3`, or null while the version is the placeholder. */
+  version: string | null
+  /** `up 14d 03h`. */
+  uptime: string
+}
+
 /**
- * The finished chrome line: `mycelo 0.9.3 · up 14d 03h`, or the uptime alone while the version
- * is the placeholder. null means render nothing — an unreadable uptime must not become `up 0s`,
- * which is indistinguishable from a fresh boot.
+ * The chrome's version and uptime, rendered as two lines by the sidebar foot and as one by the
+ * Overview. null means render nothing: an unreadable uptime must not become `up 0s`, which is
+ * indistinguishable from a fresh boot.
  */
-export function useUptimeLine(): string | null {
+export function useUptimeLine(): UptimeLine | null {
   const t = useT()
   const { substrate } = useChrome()
   if (substrate === null || !Number.isFinite(substrate.uptimeSeconds)) return null
@@ -53,7 +60,7 @@ export function useUptimeLine(): string | null {
     }),
   })
   const version = releasedVersion(substrate.version)
-  return version === null ? uptime : `${t('chrome.version', { version })} · ${uptime}`
+  return { version: version === null ? null : t('chrome.version', { version }), uptime }
 }
 
 function fulfilled(result: PromiseSettledResult<unknown>): unknown {

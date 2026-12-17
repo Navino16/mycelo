@@ -501,6 +501,18 @@ describe('the plugins list chrome', () => {
     expect(input.className).toContain('md:w-65')
   })
 
+  // The actions slot is a flex row: without a width of its own the row shrink-wraps, and the
+  // phone search fell from 262 to 196 px. At md it goes back to auto, beside the pill.
+  it('stretches the search row across the phone width, and back to auto at md', async () => {
+    serve(GROUPS)
+    renderPlugins()
+
+    await screen.findByRole('link', { name: 'Inoculate' })
+    const tokens = screen.getByRole('searchbox').parentElement?.className.split(/\s+/)
+    expect(tokens).toContain('w-full')
+    expect(tokens).toContain('md:w-auto')
+  })
+
   // design note 1b names all three corpora. A search over names alone passes a fixture whose
   // description and command name repeat the name, so each term below matches on one field only.
   it('finds a plugin by its command name, not by its own name alone', async () => {

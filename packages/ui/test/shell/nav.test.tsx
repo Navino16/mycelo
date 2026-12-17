@@ -127,26 +127,30 @@ describe('the sidebar counts', () => {
 const SUBSTRATE = { version: '0.9.3', startedAt: '2026-01-01T00:00:00.000Z', uptimeSeconds: 14 * 86_400 + 3 * 3_600 }
 
 describe('the sidebar foot', () => {
-  // The line's own content is pinned on useUptimeLine (test/shell/chrome.test.tsx); this is
-  // the claim that the foot consumes the hook rather than formatting a second time.
-  it('renders the chrome line the hook returns', () => {
+  // 1a draws `mycelo 0.9.3` over `up 14d 3h`: two lines, the version first. The content of
+  // each is pinned on useUptimeLine (test/shell/chrome.test.tsx).
+  it('renders the version and the uptime on two lines, the version first', () => {
     renderNav({ substrate: SUBSTRATE })
 
-    expect(screen.getByText('mycelo 0.9.3 · up 14d 03h')).toBeDefined()
+    const version = screen.getByText('mycelo 0.9.3')
+    const uptime = screen.getByText('up 14d 03h')
+    expect(version.tagName).toBe('P')
+    expect(uptime.tagName).toBe('P')
+    expect(version.compareDocumentPosition(uptime) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  // packages/core/package.json's real, released version: the value this task bumps it to.
-  it('names the released version beside the uptime', () => {
+  // packages/core/package.json's real, released version.
+  it('names the released version', () => {
     renderNav({ substrate: { ...SUBSTRATE, version: '0.1.0' } })
 
-    expect(screen.getByText('mycelo 0.1.0 · up 14d 03h')).toBeDefined()
+    expect(screen.getByText('mycelo 0.1.0')).toBeDefined()
   })
 
   it('suppresses the 0.0.0 placeholder without hiding the uptime', () => {
     renderNav({ substrate: { ...SUBSTRATE, version: '0.0.0' } })
 
-    const line = screen.getByText(/up 14d 03h/)
-    expect(line.textContent).not.toContain('0.0.0')
+    expect(screen.getByText('up 14d 03h')).toBeDefined()
+    expect(screen.queryByText(/0\.0\.0/)).toBeNull()
   })
 
   // The foot itself (controls included) still renders here — only the line the hook

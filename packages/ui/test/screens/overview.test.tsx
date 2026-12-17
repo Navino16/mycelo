@@ -868,11 +868,21 @@ describe('the page title block', () => {
   })
 
   // 1a-desktop's title row is title + search: the line belongs to Nav's sidebar foot there,
-  // and without md:hidden the desktop draws it twice.
-  it('hides its uptime line on desktop, where the sidebar foot draws it', async () => {
+  // and without md:hidden the desktop draws it twice. 1a-mobile draws it 12 px mono.
+  it('hides its uptime line on desktop, where the sidebar foot draws it, and sets it in mono', async () => {
     await withHealth(GERMINATED)
 
-    expect(screen.getByText('mycelo 0.9.3 · up 14d 03h').className).toContain('md:hidden')
+    const tokens = screen.getByText('mycelo 0.9.3 · up 14d 03h').className.split(/\s+/)
+    for (const token of ['md:hidden', 'font-mono', 'text-meta-lg', 'text-text/60']) expect(tokens).toContain(token)
+  })
+
+  // F6: at md:w-65 (260 px) the French placeholder `Rechercher plugins, personnes, commandes`
+  // is clipped; happy-dom measures nothing, so the width token is what can be pinned.
+  it('gives the desktop search room for its French placeholder', async () => {
+    await withHealth(GERMINATED)
+
+    const field = screen.getByLabelText('Search plugins, people, commands')
+    expect(field.parentElement?.className.split(/\s+/)).toContain('md:w-80')
   })
 
   // useUptimeLine answers null for an unreadable uptime; `up 0s` is indistinguishable from a

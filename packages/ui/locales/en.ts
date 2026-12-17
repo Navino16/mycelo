@@ -9,6 +9,7 @@ export const en = {
   'substrate.title': 'Substrate',
   'chrome.version': 'mycelo {version}',
   'chrome.uptime': 'up {uptime}',
+  'chrome.line': '{version} · {uptime}',
   'uptime.d': 'd',
   'uptime.h': 'h',
   'uptime.m': 'm',

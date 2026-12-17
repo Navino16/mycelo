@@ -5,7 +5,7 @@
 First release of the core. It is tagged and released on GitHub, not published to npm.
 
 ### Added
-- The admin interface shows the core's version in the sidebar foot, next to the uptime.
+- The admin interface shows the core's version in the sidebar foot, above the uptime.
 - The setup screen shows the core's version beside the host; `GET /api/setup` serves it while
   no account exists.
 - Every screen opens on a shared page header, which carries the language and theme controls on a

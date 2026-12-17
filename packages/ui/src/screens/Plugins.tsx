@@ -66,7 +66,7 @@ export function Plugins(): React.JSX.Element {
         title={t('plugins.title')}
         subtitle={groups !== null ? `${installed} · ${declared}` : undefined}
         actions={(
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-2 md:w-auto">
             <input
               type="search"
               value={term}

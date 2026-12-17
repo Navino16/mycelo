@@ -41,7 +41,12 @@ function Foot(): React.JSX.Element {
         <LanguageSwitch />
         <ThemeToggle />
       </div>
-      {line !== null && <p className="font-mono text-meta text-text/50">{line}</p>}
+      {line !== null && (
+        <div className="font-mono text-meta text-text/50">
+          {line.version !== null && <p>{line.version}</p>}
+          <p>{line.uptime}</p>
+        </div>
+      )}
     </div>
   )
 }
