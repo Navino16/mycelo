@@ -172,7 +172,7 @@ describe('the plugins list', () => {
         serve(OTHER)
         renderPlugins()
 
-        expect(await counter('hypha')).toContain('3 · 1 dormant · 1 désactivé')
+        expect(await counter('hypha')).toMatch(/3 · 1 dormant · 1 désactivé⌄$/)
         expect(await counter('rhiza')).not.toContain('tous germés')
         expect(await counter('rhiza')).toMatch(/\D2⌄$/)
         expect(await counter('enzyme')).toContain('2 · 2 désactivés')
@@ -189,7 +189,7 @@ describe('the plugins list', () => {
         renderPlugins()
 
         expect(await counter('hypha')).toContain('2 · tous germés')
-        expect(await counter('enzyme')).toContain('2 · 1 désactivé')
+        expect(await counter('enzyme')).toMatch(/2 · 1 désactivé⌄$/)
         expect(await counter('enzyme')).not.toContain('tous germés')
       } finally {
         globalThis.localStorage?.removeItem('mycelo.locale')

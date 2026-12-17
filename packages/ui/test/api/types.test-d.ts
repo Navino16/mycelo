@@ -15,8 +15,8 @@ import type { PersonDto as CorePersonDto } from '../../../core/dist/api/routes/p
 import type { PluginDto as CorePluginDto } from '../../../core/dist/api/routes/plugins.js'
 import type { SubstrateDto as CoreSubstrateDto } from '../../../core/dist/api/routes/substrate.js'
 import type {
-  ConfigDto, FormSchema, HealthStatus, InoculateOutcome, PersonDto, PluginDto, RoleDto,
-  RuntimeHealth, SourceDto, SubstrateDto,
+  ConfigDto, FormSchema, HealthStatus, InoculateOutcome, MeDto, PersonDto, PluginDto, RoleDto,
+  RuntimeHealth, SetupState, SourceDto, SubstrateDto,
 } from '../../src/api/types.ts'
 
 // The repo's established type-pin idiom (septum's mycelium.test-d.ts): `expect-type` is not a
@@ -57,6 +57,14 @@ export type PinInoculateOutcome = Expect<Equal<InoculateOutcome,
 >>
 
 export type PinPersonDto = Expect<Equal<PersonDto, Flatten<CorePersonDto>>>
+
+// /api/me spreads the bare Principal (auth.ts), so neither `reviewed` nor `firstSeen` reaches it.
+export type PinMeDto = Expect<Equal<Flatten<MeDto>,
+  Flatten<Omit<CorePersonDto, 'reviewed' | 'firstSeen'> & { username: string | null, locale: string }>
+>>
+
+// auth.ts serves `version` only while setup is required.
+export type PinSetupState = Expect<Equal<SetupState, { required: boolean, version?: string }>>
 
 export type PinSourceDto = Expect<Equal<SourceDto, SporangiumSource>>
 

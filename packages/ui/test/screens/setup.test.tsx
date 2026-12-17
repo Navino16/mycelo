@@ -119,6 +119,13 @@ describe('the setup wizard', () => {
     expect(screen.getByText('Créer le compte propriétaire')).toBeDefined()
   })
 
+  it('names the core version beside the host in English too', async () => {
+    globalThis.fetch = setupState({ required: true, version: '0.1.0' })
+    renderSetup()
+
+    expect(await screen.findByText(`mycelo 0.1.0 · ${globalThis.location.host}`)).toBeDefined()
+  })
+
   it('keeps the host alone while the version is the 0.0.0 placeholder', async () => {
     const answered = setupState({ required: true, version: '0.0.0' })
     globalThis.fetch = answered

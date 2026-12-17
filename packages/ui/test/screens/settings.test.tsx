@@ -548,6 +548,19 @@ describe('the generated settings form', () => {
     expect(screen.queryByText(/Cannot be switched on/)).toBeNull()
   })
 
+  it('refuses the switch in French, in the catalogue\'s own words', async () => {
+    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+    try {
+      mockVault({ schema: REQUIRING, detail: DISABLED, settings: {} })
+      renderSettings()
+
+      await screen.findByLabelText('URL')
+      expect(screen.getByText(/Impossible à activer : url requis et non renseigné\./)).toBeDefined()
+    } finally {
+      globalThis.localStorage?.removeItem('mycelo.locale')
+    }
+  })
+
   // config/lifecycle.ts refuses on the STORED settings, so a typed-but-unsaved value opening the
   // switch would put the operator straight into the server refusal step 5 exists to prevent.
   it('keeps the switch shut for a required value typed but not saved', async () => {
@@ -990,6 +1003,27 @@ describe("the generated form's page frame", () => {
 
     expect(await screen.findByText('Rejected by vault — nothing was saved')).toBeDefined()
     expect(screen.getByText(/1 of 2 fields failed validation on the server/)).toBeDefined()
+  })
+
+  it('words the rejection summary in French', async () => {
+    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+    try {
+      mockVault({
+        settings: { url: 'http://x', token: '\u2022\u2022\u2022\u2022' },
+        putResult: {
+          status: 400,
+          body: { error: { message: 'refused', detail: [{ key: 'url', messages: ['must start with http://'] }] } },
+        },
+      })
+      renderSettings()
+
+      await waitFor(() => { expect(screen.getByLabelText('URL')).toBeDefined() })
+      fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+      expect(await screen.findByText(/1 champs sur 2 ont été refusés par le serveur\./)).toBeDefined()
+    } finally {
+      globalThis.localStorage?.removeItem('mycelo.locale')
+    }
   })
 
   // The route throws before its transaction (routes/plugins.ts:247 vs :254), so a rejection

@@ -867,6 +867,15 @@ describe('the page title block', () => {
     expect(screen.getByText('mycelo 0.9.3 · up 14d 03h')).toBeDefined()
   })
 
+  it('speaks French in the title and the uptime line, in the line\'s own order', async () => {
+    await inFrench(async () => {
+      await withHealth(GERMINATED)
+
+      expect(screen.getByText('Aperçu')).toBeDefined()
+      expect(screen.getByText('mycelo 0.9.3 · actif depuis 14j 03h')).toBeDefined()
+    })
+  })
+
   // 1a-desktop's title row is title + search: the line belongs to Nav's sidebar foot there,
   // and without md:hidden the desktop draws it twice. 1a-mobile draws it 12 px mono.
   it('hides its uptime line on desktop, where the sidebar foot draws it, and sets it in mono', async () => {

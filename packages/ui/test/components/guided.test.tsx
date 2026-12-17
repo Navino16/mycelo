@@ -93,6 +93,17 @@ describe('the guided empty substrate', () => {
     })
   })
 
+  it('words the remaining-steps card in English, for one step and for several', () => {
+    renderGuided({ sources: 0, channels: 1, customRoles: 0 }, 3)
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Setup is not finished')
+    expect(screen.getByText('2 steps are left to finish the setup.')).toBeDefined()
+  })
+
+  it('words the last remaining step in English', () => {
+    renderGuided({ sources: 1, channels: 1, customRoles: 0 }, 1)
+    expect(screen.getByText('One step is left to finish the setup.')).toBeDefined()
+  })
+
   it('keeps the empty-substrate heading when nothing is installed', () => {
     withFrench(() => {
       renderGuided({ sources: 0, channels: 0, customRoles: 0 }, 0)

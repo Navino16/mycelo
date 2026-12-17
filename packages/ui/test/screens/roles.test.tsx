@@ -286,6 +286,18 @@ describe('what each row states about a role', () => {
     expect(within(row('family')).getByText('2 of 4')).toBeDefined()
   })
 
+  it('states the full reach the same way in French', async () => {
+    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+    try {
+      mockApi()
+      renderRoles()
+
+      expect(within(await screen.findByTestId('role-owner')).getByText('4/4')).toBeDefined()
+    } finally {
+      globalThis.localStorage?.removeItem('mycelo.locale')
+    }
+  })
+
   it('lists the wildcards a role holds, and an em dash for a role holding none', async () => {
     mockApi()
     renderRoles()

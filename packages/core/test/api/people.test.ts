@@ -365,7 +365,7 @@ describe('GET /api/people?role=', () => {
 })
 
 describe('firstSeen on the person DTO', () => {
-  it('is the principal created_at as ISO-8601, on both the list and the detail route', async () => {
+  it('is the principal created_at as ISO-8601, on the list, detail and PATCH routes', async () => {
     booted = await bootAndLogin()
     const { app, served, cookie } = booted
     const createdAt = new Date('2026-03-04T05:06:07.890Z')
@@ -380,5 +380,10 @@ describe('firstSeen on the person DTO', () => {
       method: 'GET', url: '/api/people?q=Seen', headers: { cookie },
     })).json<{ items: readonly { firstSeen: string }[] }>()
     expect(list.items[0]?.firstSeen).toBe('2026-03-04T05:06:07.890Z')
+
+    const patched = (await app.inject({
+      method: 'PATCH', url: '/api/people/seen-1', headers: { cookie }, payload: { reviewed: true },
+    })).json<{ firstSeen: string }>()
+    expect(patched.firstSeen).toBe('2026-03-04T05:06:07.890Z')
   })
 })
