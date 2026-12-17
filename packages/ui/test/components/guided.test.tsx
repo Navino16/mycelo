@@ -107,6 +107,22 @@ describe('the guided empty substrate', () => {
     expect(screen.queryByRole('heading')).toBeNull()
   })
 
+  it('shows the registry note only while the source step is outstanding', () => {
+    withFrench(() => {
+      renderGuided({ sources: 1, channels: 0, customRoles: 0 }, 1)
+
+      expect(screen.queryByText(/Une source est un d\u00e9p\u00f4t git de plugins/)).toBeNull()
+    })
+  })
+
+  it('shows the registry note beside the source step, plugins or not', () => {
+    withFrench(() => {
+      renderGuided({ sources: 0, channels: 1, customRoles: 1 }, 2)
+
+      expect(screen.getByText(/Une source est un d\u00e9p\u00f4t git de plugins/)).toBeDefined()
+    })
+  })
+
   it('still guides an empty substrate that has a source but no channel', () => {
     renderGuided({ sources: 1, channels: 0, customRoles: 0 }, 0)
 

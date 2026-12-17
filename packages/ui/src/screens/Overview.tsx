@@ -68,7 +68,7 @@ interface Body {
   commands: readonly CommandDto[] | undefined
   roles: readonly RoleDto[] | undefined
   sources: number | undefined
-  /** Sources a plugin can come from: every one but the always-present `local` (germinate.ts:53). */
+  /** Sources a plugin can come from: enabled ones other than the always-present `local` (germinate.ts:53). */
   registries: number | undefined
   people: number | undefined
   neverReviewed: number | undefined
@@ -103,7 +103,7 @@ function readBody(results: readonly PromiseSettledResult<unknown>[]): Body {
     commands: isRecord(rawCommands) ? allCommands(rawCommands) : undefined,
     roles: readArray<RoleDto>(answer(roles)),
     sources: sourceRows?.length,
-    registries: sourceRows?.filter((s) => s.driver !== 'local').length,
+    registries: sourceRows?.filter((s) => s.driver !== 'local' && s.enabled).length,
     people: pageTotal(answer(people)),
     neverReviewed: pageTotal(answer(unreviewed)),
     defaultRole: config?.status !== 'fulfilled'

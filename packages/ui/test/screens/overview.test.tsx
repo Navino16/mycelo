@@ -1015,6 +1015,25 @@ describe('the guided path out of an empty substrate', () => {
     expect(screen.getByText('One step is left to finish the setup.')).toBeDefined()
   })
 
+  // A disabled source is not one a plugin can come from: the official sporangium is seeded at
+  // every boot and cannot be deleted, so disabling it is the only way to reach the source step.
+  it('asks for a source when the only registry is disabled, with the note that explains it', async () => {
+    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+    try {
+      await withHealth(GERMINATED, {
+        sources: [{ ...COMPLETE_SOURCES[0]!, enabled: false }],
+        plugins: COMPLETE_PLUGINS,
+        roles: COMPLETE_ROLES,
+      })
+
+      expect(await screen.findByText('Ajouter une source')).toBeDefined()
+      expect(screen.getByText('La configuration n\u2019est pas termin\u00e9e')).toBeDefined()
+      expect(screen.getByText(/Une source est un d\u00e9p\u00f4t git de plugins/)).toBeDefined()
+    } finally {
+      globalThis.localStorage?.removeItem('mycelo.locale')
+    }
+  })
+
   it('counts a github source next to the local one as the source step done', async () => {
     await withHealth(GERMINATED, {
       sources: [

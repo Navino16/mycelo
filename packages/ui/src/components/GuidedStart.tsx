@@ -76,7 +76,7 @@ export function GuidedStart(
           </li>
         ))}
       </ol>
-      <p className="text-meta-lg text-text/60">{t('guided.registryNote')}</p>
+      {steps.includes('source') && <p className="text-meta-lg text-text/60">{t('guided.registryNote')}</p>}
     </section>
   )
 }
