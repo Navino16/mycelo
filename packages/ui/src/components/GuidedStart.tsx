@@ -29,16 +29,16 @@ export function GuidedStart(
 ): React.JSX.Element | null {
   const t = useT()
   const steps = outstandingSteps(counts)
-  // A substrate with plugins is not an empty one, whatever is still outstanding: the heading
-  // claims emptiness, and row 1 measured it above a card reading "8 of 10 germinated".
-  if (plugins > 0 || steps.length === 0) return null
+  if (steps.length === 0) return null
+  // A substrate with plugins is not an empty one: the heading must not claim it (row 1).
+  const lead = plugins === 0 ? 'guided.nothingInstalledLead' : 'guided.remainingLead'
 
   return (
     <section className="space-y-3">
       <div className="space-y-1">
-        <h2 className="text-title font-medium">{t('guided.nothingInstalled')}</h2>
+        <h2 className="text-title font-medium">{t(plugins === 0 ? 'guided.nothingInstalled' : 'guided.remaining')}</h2>
         <p className="text-body text-text/70">
-          {plural(t, 'guided.nothingInstalledLead', steps.length, { count: steps.length })}
+          {plural(t, lead, steps.length, { count: steps.length })}
         </p>
       </div>
       <ol className="grid gap-3 md:grid-cols-3">

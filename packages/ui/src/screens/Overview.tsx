@@ -68,6 +68,8 @@ interface Body {
   commands: readonly CommandDto[] | undefined
   roles: readonly RoleDto[] | undefined
   sources: number | undefined
+  /** Sources a plugin can come from: every one but the always-present `local` (germinate.ts:53). */
+  registries: number | undefined
   people: number | undefined
   neverReviewed: number | undefined
   /** null when /api/config named no default role; undefined when the route was refused. */
@@ -95,11 +97,13 @@ function readBody(results: readonly PromiseSettledResult<unknown>[]): Body {
   const rawPlugins = answer(plugins)
   const rawCommands = answer(commands)
   const rawConfig = answer(config)
+  const sourceRows = readArray<SourceDto>(answer(sources))
   return {
     plugins: isRecord(rawPlugins) ? readStats(rawPlugins) : undefined,
     commands: isRecord(rawCommands) ? allCommands(rawCommands) : undefined,
     roles: readArray<RoleDto>(answer(roles)),
-    sources: readArray<SourceDto>(answer(sources))?.length,
+    sources: sourceRows?.length,
+    registries: sourceRows?.filter((s) => s.driver !== 'local').length,
     people: pageTotal(answer(people)),
     neverReviewed: pageTotal(answer(unreviewed)),
     defaultRole: config?.status !== 'fulfilled'
@@ -171,9 +175,9 @@ export function Overview(): React.JSX.Element {
   const filter = rows.some((row) => matchesFilter(row, chosen)) ? chosen : 'all'
   const shown = rows.filter((row) => matchesFilter(row, filter))
   // Every count must be known, or a refused route reads as a step already taken.
-  const guided: SubstrateCounts | undefined = body?.sources !== undefined
+  const guided: SubstrateCounts | undefined = body?.registries !== undefined
     && body.roles !== undefined && stats !== undefined
-    ? { sources: body.sources, channels: stats.channels, customRoles: body.roles.filter((r) => !r.builtin).length }
+    ? { sources: body.registries, channels: stats.channels, customRoles: body.roles.filter((r) => !r.builtin).length }
     : undefined
 
   return (

@@ -965,21 +965,27 @@ const NO_CHANNEL: PluginGroups = {
 }
 
 describe('the guided path out of an empty substrate', () => {
-  // row 1/34: a plugin already installed (here, one germinated rhiza) means the substrate is
-  // not empty, so the guided card must not claim otherwise — whatever is still outstanding.
-  it('does not claim nothing is installed once a plugin exists, even with every step outstanding', async () => {
-    await withHealth(GERMINATED, { sources: [], plugins: NO_CHANNEL, roles: [] })
+  // row 1/34 and the 2026-09-10 ruling: a plugin already installed (here, one germinated
+  // rhiza) means the substrate is not empty, so the card must not claim it is — but the steps
+  // still outstanding survive the first install.
+  it('keeps the outstanding steps under their own heading once a plugin exists', async () => {
+    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+    try {
+      await withHealth(GERMINATED, { sources: [], plugins: NO_CHANNEL, roles: [] })
 
-    await waitFor(() => { expect(screen.getByText('Everything is germinated.')).toBeDefined() })
-    expect(screen.queryByText('Nothing is installed yet')).toBeNull()
-    expect(screen.queryByText('Add a source')).toBeNull()
-    expect(screen.queryByText('Install a channel')).toBeNull()
-    expect(screen.queryByText('Create a role')).toBeNull()
+      expect(await screen.findByText('La configuration n\u2019est pas termin\u00e9e')).toBeDefined()
+      expect(screen.getByText('3 \u00e9tapes restent pour terminer la configuration.')).toBeDefined()
+      expect(screen.queryByText(/n\u2019est encore install\u00e9/)).toBeNull()
+      expect(screen.getAllByRole('listitem').filter((li) => li.querySelector('[data-step-number]') !== null))
+        .toHaveLength(3)
+    } finally {
+      globalThis.localStorage?.removeItem('mycelo.locale')
+    }
   })
 
   // A dormant plugin is a plugin: /api/plugins lists it with state 'dormant', so stats.total
-  // is already 1 and the guided card must not also claim nothing is installed.
-  it('renders the dormant reason, and correctly suppresses the guided card, once that plugin exists', async () => {
+  // is already 1 and the card must not claim nothing is installed.
+  it('renders the dormant reason above the guided card, under the heading of a non-empty substrate', async () => {
     await withHealth(
       { ...GERMINATED, dormant: [{ name: 'radarr', reason: 'apiKey: missing required field', reasonKey: 'refusal.config.incomplete' }] },
       {
@@ -992,6 +998,35 @@ describe('the guided path out of an empty substrate', () => {
     expect(await screen.findByText('radarr')).toBeDefined()
     expect(screen.getByText('apiKey: missing required field')).toBeDefined()
     expect(screen.queryByText('Nothing is installed yet')).toBeNull()
+    expect(screen.getByText('Setup is not finished')).toBeDefined()
+  })
+
+  // germinate.ts:53 always upserts a `local` source, so a substrate whose only source is that
+  // one has not added a registry yet.
+  it('still asks for a source when the only one is the local source', async () => {
+    await withHealth(GERMINATED, {
+      sources: [{ id: 1, label: 'local', driver: 'local', location: '', official: false, enabled: true }],
+      plugins: COMPLETE_PLUGINS,
+      roles: COMPLETE_ROLES,
+    })
+
+    expect(await screen.findByText('Add a source')).toBeDefined()
+    expect(screen.getByText('Setup is not finished')).toBeDefined()
+    expect(screen.getByText('One step is left to finish the setup.')).toBeDefined()
+  })
+
+  it('counts a github source next to the local one as the source step done', async () => {
+    await withHealth(GERMINATED, {
+      sources: [
+        { id: 1, label: 'local', driver: 'local', location: '', official: false, enabled: true },
+        ...COMPLETE_SOURCES,
+      ],
+      plugins: COMPLETE_PLUGINS,
+      roles: COMPLETE_ROLES,
+    })
+
+    expect(await screen.findByText('Everything is germinated.')).toBeDefined()
+    expect(screen.queryByText('Setup is not finished')).toBeNull()
   })
 
   it('renders exactly the two remaining steps once one of them is done', async () => {
