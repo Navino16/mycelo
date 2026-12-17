@@ -156,9 +156,9 @@ export function Roles(): React.JSX.Element {
                 <li key={role.name} data-testid={`role-${role.name}`}>
                   <div
                     {...rowLink(navigate, to)}
-                    className={`grid cursor-pointer items-baseline gap-x-3 gap-y-1 p-3 ${COLUMNS}`}
+                    className={`grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 p-3 ${COLUMNS}`}
                   >
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="order-1 col-span-2 flex flex-wrap items-center gap-2 md:order-none md:col-span-1">
                       <Link
                         to={to}
                         onClick={(e) => { e.stopPropagation() }}
@@ -169,19 +169,18 @@ export function Roles(): React.JSX.Element {
                       {isDefault && <Chip label={t('roles.default')} tone="ok" />}
                       {role.builtin && <Chip label={t('roles.builtin')} />}
                     </div>
-                    <span className="text-body text-text/70">
+                    <span className="order-4 text-body text-text/70 md:order-none">
                       {commands === null ? '' : commandsCell(role)}
                     </span>
-                    <span className="truncate font-mono text-meta-lg text-text/60">
+                    <span className="order-5 truncate font-mono text-meta-lg text-text/60 before:content-['·\00a0'] md:order-none md:before:content-none">
                       {wildcards.length === 0 ? '—' : wildcards.join(', ')}
                     </span>
-                    <span className="text-body text-text/70">
+                    <span className="order-2 text-right text-body text-text/70 md:order-none md:text-left">
                       {plural(t, 'roles.holders', role.holders, { count: role.holders })}
                     </span>
-                    {/* The fifth grid column: delete moved to the editor (2f-R1), freeing it for task 10. */}
-                    <span />
+                    <span aria-hidden className="order-6 text-right text-text/60 md:hidden">›</span>
                     {isDefault && (
-                      <p className="text-body text-text/70 md:col-span-5">{t('roles.defaultLead')}</p>
+                      <p className="order-3 col-span-3 text-body text-text/70 md:order-none md:col-span-5">{t('roles.defaultLead')}</p>
                     )}
                   </div>
                 </li>

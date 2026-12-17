@@ -322,6 +322,49 @@ describe('what each row states about a role', () => {
 // A count nobody confirmed is withheld, never rendered as 0: a screen claiming `0 commands`
 // states something about the substrate that no route answered. The holder count arrives bundled
 // on the role, so only the commands count still has that failure mode.
+describe('the phone row', () => {
+  const tokens = (el: Element): string[] => (el.getAttribute('class') ?? '').split(/\s+/)
+  const orderOf = (el: Element): number => {
+    const token = tokens(el).find((c) => /^order-\d+$/.test(c))
+    return token === undefined ? NaN : Number(token.slice('order-'.length))
+  }
+
+  it('stacks name, holders, default lead, commands, wildcards, chevron, in the artboard order', async () => {
+    mockApi()
+    renderRoles()
+    const family = within(await screen.findByTestId('role-family'))
+    await waitFor(() => { expect(family.getByText('2 of 4')).toBeDefined() })
+
+    const name = family.getByRole('link', { name: 'family' }).parentElement as HTMLElement
+    const holders = family.getByText('0 people')
+    const commandsLine = family.getByText('2 of 4')
+    const wildcards = family.getByText('radarr.*')
+    const chevron = family.getByText('›')
+    const orders = [name, holders, commandsLine, wildcards, chevron].map(orderOf)
+    expect(orders).toEqual([1, 2, 4, 5, 6])
+
+    const guest = within(row('guest'))
+    expect(orderOf(guest.getByText('What an unknown sender gets on first contact.'))).toBe(3)
+  })
+
+  it('resets every phone ordering and span at md, so the desktop grid keeps its five columns', async () => {
+    mockApi()
+    renderRoles()
+    const guest = within(await screen.findByTestId('role-guest'))
+    await waitFor(() => { expect(guest.getByText('1 of 4')).toBeDefined() })
+
+    const name = guest.getByRole('link', { name: 'guest' }).parentElement as HTMLElement
+    const lead = guest.getByText('What an unknown sender gets on first contact.')
+    for (const el of [name, guest.getByText('0 people'), guest.getByText('1 of 4'), guest.getByText('—'), lead]) {
+      expect(tokens(el)).toContain('md:order-none')
+    }
+    expect(tokens(name)).toContain('md:col-span-1')
+    expect(tokens(lead)).toContain('md:col-span-5')
+    expect(tokens(guest.getByText('›'))).toContain('md:hidden')
+    expect(tokens(guest.getByText('—'))).toContain('md:before:content-none')
+  })
+})
+
 describe('a count still in flight, or refused', () => {
   it('shows no 0 commands in the summary when /api/commands is refused', async () => {
     mockApi({ commandsStatus: 500, people: 128 })
