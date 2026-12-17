@@ -56,8 +56,8 @@ export type PinInoculateOutcome = Expect<Equal<InoculateOutcome,
   Flatten<Omit<SeptumInoculateOutcome, 'warnings'> & { warnings: readonly string[] }>
 >>
 
-// people.ts's own PersonDto (Principal + reviewed) is not exported; reconstructed here.
-export type PinPersonDto = Expect<Equal<PersonDto, Flatten<Principal & { reviewed: boolean }>>>
+// people.ts's own PersonDto (Principal + reviewed + firstSeen) is not exported; reconstructed here.
+export type PinPersonDto = Expect<Equal<PersonDto, Flatten<Principal & { reviewed: boolean, firstSeen: string }>>>
 
 export type PinSourceDto = Expect<Equal<SourceDto, SporangiumSource>>
 

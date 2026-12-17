@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { ChromeContext } from '../../src/chrome.tsx'
@@ -43,6 +43,7 @@ const UNREVIEWED: PersonDto = {
     { channel: 'signal', externalId: '+15551234', displayName: 'Zelda S.' },
   ],
   reviewed: false,
+  firstSeen: '2026-03-04T12:00:00.000Z',
 }
 
 /** The case a `roles[0]` join gets wrong: one wildcard role and one single-command role. */
@@ -179,6 +180,21 @@ describe('a person', () => {
     renderDetail()
 
     expect(await screen.findByText(/Merging identities is manual/)).toBeDefined()
+  })
+
+  it('shows the first-seen date, labelled and formatted in the active locale', async () => {
+    mockApi()
+    renderDetail()
+    expect(await screen.findByText(/First seen · Mar 4, 2026/)).toBeDefined()
+    cleanup()
+
+    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+    try {
+      renderDetail()
+      expect(await screen.findByText(/Vu pour la première fois · 4 mars 2026/)).toBeDefined()
+    } finally {
+      globalThis.localStorage?.removeItem('mycelo.locale')
+    }
   })
 
   it('offers "mark as reviewed" while unreviewed, and removes it once reviewed', async () => {

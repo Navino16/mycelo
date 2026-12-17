@@ -363,3 +363,22 @@ describe('GET /api/people?role=', () => {
     expect(body.total).toBe(0)
   })
 })
+
+describe('firstSeen on the person DTO', () => {
+  it('is the principal created_at as ISO-8601, on both the list and the detail route', async () => {
+    booted = await bootAndLogin()
+    const { app, served, cookie } = booted
+    const createdAt = new Date('2026-03-04T05:06:07.890Z')
+    served.state.db.insert(principal).values({ id: 'seen-1', displayName: 'Seen One', createdAt }).run()
+
+    const detail = (await app.inject({
+      method: 'GET', url: '/api/people/seen-1', headers: { cookie },
+    })).json<{ firstSeen: string }>()
+    expect(detail.firstSeen).toBe('2026-03-04T05:06:07.890Z')
+
+    const list = (await app.inject({
+      method: 'GET', url: '/api/people?q=Seen', headers: { cookie },
+    })).json<{ items: readonly { firstSeen: string }[] }>()
+    expect(list.items[0]?.firstSeen).toBe('2026-03-04T05:06:07.890Z')
+  })
+})

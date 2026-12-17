@@ -8,12 +8,13 @@ import { Chip } from '../components/Chip.tsx'
 import { Dot } from '../components/Dot.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { TONE_CLASSES } from '../components/tone.ts'
-import { plural, useT } from '../i18n.tsx'
+import { plural, useLocale, useT } from '../i18n.tsx'
 import { allCommands, effectiveCommands, effectiveWildcards } from '../rights.ts'
 import type { CommandGroups, ConfigDto, IdentityDto, PersonDto, RoleDto } from '../api/types.ts'
 
 export function PersonDetail(): React.JSX.Element {
   const t = useT()
+  const { locale } = useLocale()
   const { id = '' } = useParams()
   const [person, setPerson] = useState<PersonDto | null>(null)
   const [roles, setRoles] = useState<readonly RoleDto[] | null>(null)
@@ -187,6 +188,9 @@ export function PersonDetail(): React.JSX.Element {
                   </li>
                 ))}
               </ul>
+              <p className="text-meta-lg text-text/60">
+                {t('person.firstSeen')} · {new Date(person.firstSeen).toLocaleDateString(locale, { dateStyle: 'medium' })}
+              </p>
               <p className="text-meta-lg text-text/60">{t('person.mergeManual')}</p>
             </section>
 

@@ -162,6 +162,8 @@ export interface PersonDto {
   roles: readonly string[]
   identities: readonly IdentityDto[]
   reviewed: boolean
+  /** ISO-8601 instant the principal row was created. */
+  firstSeen: string
 }
 
 export interface PageDto<T> {
@@ -228,7 +230,7 @@ export interface SetupState { required: boolean }
  * `GET /api/me` — a Principal plus what only the UI credential knows. `auth.ts:119` spreads the
  * bare `Principal` with no `toDto`, so `reviewed` is not part of this answer.
  */
-export interface MeDto extends Omit<PersonDto, 'reviewed'> {
+export interface MeDto extends Omit<PersonDto, 'reviewed' | 'firstSeen'> {
   username: string | null
   locale: string
 }

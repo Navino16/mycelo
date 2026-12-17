@@ -5,17 +5,17 @@ import type { RuntimeState } from '../../boot/state.js'
 import { isRefusal } from '../../authorization/refusal.js'
 import { assignRole, revokeRole } from '../../authorization/roles.js'
 import {
-  isReviewed, loadPrincipal, markReviewed, requirePrincipal, searchPrincipals, setDisplayName,
+  firstSeenAt, isReviewed, loadPrincipal, markReviewed, requirePrincipal, searchPrincipals, setDisplayName,
 } from '../../identity/people.js'
 import type { Db } from '../../persistence/db.js'
 import { notFoundRefusal } from '../errors.js'
 import { parseBody, parseQuery } from '../parse.js'
 
-/** Additive to septum's `Principal`, HTTP-only: the UI needs to know whether a person was reviewed. */
-interface PersonDto extends Principal { reviewed: boolean }
+/** Additive to septum's `Principal`, HTTP-only: whether a person was reviewed, and when first seen (ISO-8601). */
+interface PersonDto extends Principal { reviewed: boolean, firstSeen: string }
 
 function toDto(db: Db, person: Principal): PersonDto {
-  return { ...person, reviewed: isReviewed(db, person.id) }
+  return { ...person, reviewed: isReviewed(db, person.id), firstSeen: (firstSeenAt(db, person.id) ?? new Date(0)).toISOString() }
 }
 
 const PER_PAGE_CAP = 200

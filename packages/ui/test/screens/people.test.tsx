@@ -40,6 +40,7 @@ function population(count = 128): PersonDto[] {
         ? [{ channel: 'signal', externalId: `+1555${String(n)}` }, { channel: 'discord', externalId: `d-${String(n)}` }]
         : [{ channel: 'signal', externalId: `+1555${String(n)}` }],
       reviewed: n % 9 !== 0,
+      firstSeen: '2026-03-04T12:00:00.000Z',
     }
   })
 }
@@ -457,7 +458,7 @@ describe('the people list against an out-of-order response', () => {
   }
 
   function pageBody(page: number, name: string): PageDto<PersonDto> {
-    return { items: [{ id: name, displayName: name, roles: [], identities: [], reviewed: false }], page, perPage: 25, total: 150 }
+    return { items: [{ id: name, displayName: name, roles: [], identities: [], reviewed: false, firstSeen: '2026-03-04T12:00:00.000Z' }], page, perPage: 25, total: 150 }
   }
 
   /** The list request for a page, told apart from the never-reviewed count by its page param. */

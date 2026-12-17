@@ -255,7 +255,7 @@ describe('a person avatar', () => {
   })
 
   it('renders the initials, hidden from the reading order beside the name', () => {
-    render(<Avatar person={{ id: 'p1', displayName: 'Marion Barbier', roles: [], identities: [], reviewed: false }} />)
+    render(<Avatar person={{ id: 'p1', displayName: 'Marion Barbier', roles: [], identities: [], reviewed: false, firstSeen: '2026-03-04T12:00:00.000Z' }} />)
 
     const node = screen.getByText('MB')
     expect(node.getAttribute('aria-hidden')).toBe('true')
