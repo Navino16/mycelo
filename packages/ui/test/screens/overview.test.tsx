@@ -173,6 +173,11 @@ async function withHealth(
   return container
 }
 
+async function inFrench(body: () => Promise<void>): Promise<void> {
+  globalThis.localStorage?.setItem('mycelo.locale', 'fr')
+  try { await body() } finally { globalThis.localStorage?.removeItem('mycelo.locale') }
+}
+
 /** The section a heading introduces, for a query that must not reach the rest of the page. */
 function sectionOf(name: string | RegExp): HTMLElement {
   const section = screen.getByRole('heading', { name }).closest('section')
@@ -732,16 +737,13 @@ describe('what needs attention', () => {
   // I3: the chip and the row read `plugin.kind` off the wire, so French printed
   // `rhiza \u00b7 syst\u00e8mes connect\u00e9s` \u2014 half-translated. Only a French render can fail this.
   it('names the kind in French on every attention row', async () => {
-    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
-    try {
+    await inFrench(async () => {
       await withHealth(BUSY_HEALTH, BUSY)
 
       expect(screen.getAllByText('Rhizes \u00b7 syst\u00e8mes connect\u00e9s')).toHaveLength(2)
       expect(screen.getByText('Enzymes \u00b7 commandes')).toBeDefined()
       expect(screen.queryByText(/^rhiza \u00b7/)).toBeNull()
-    } finally {
-      globalThis.localStorage?.removeItem('mycelo.locale')
-    }
+    })
   })
 
   it('says how long ago the substrate was last read', async () => {
@@ -969,8 +971,7 @@ describe('the guided path out of an empty substrate', () => {
   // rhiza) means the substrate is not empty, so the card must not claim it is — but the steps
   // still outstanding survive the first install.
   it('keeps the outstanding steps under their own heading once a plugin exists', async () => {
-    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
-    try {
+    await inFrench(async () => {
       await withHealth(GERMINATED, { sources: [], plugins: NO_CHANNEL, roles: [] })
 
       expect(await screen.findByText('La configuration n\u2019est pas termin\u00e9e')).toBeDefined()
@@ -978,9 +979,7 @@ describe('the guided path out of an empty substrate', () => {
       expect(screen.queryByText(/n\u2019est encore install\u00e9/)).toBeNull()
       expect(screen.getAllByRole('listitem').filter((li) => li.querySelector('[data-step-number]') !== null))
         .toHaveLength(3)
-    } finally {
-      globalThis.localStorage?.removeItem('mycelo.locale')
-    }
+    })
   })
 
   // A dormant plugin is a plugin: /api/plugins lists it with state 'dormant', so stats.total
@@ -1004,22 +1003,23 @@ describe('the guided path out of an empty substrate', () => {
   // germinate.ts:53 always upserts a `local` source, so a substrate whose only source is that
   // one has not added a registry yet.
   it('still asks for a source when the only one is the local source', async () => {
-    await withHealth(GERMINATED, {
-      sources: [{ id: 1, label: 'local', driver: 'local', location: '', official: false, enabled: true }],
-      plugins: COMPLETE_PLUGINS,
-      roles: COMPLETE_ROLES,
-    })
+    await inFrench(async () => {
+      await withHealth(GERMINATED, {
+        sources: [{ id: 1, label: 'local', driver: 'local', location: '', official: false, enabled: true }],
+        plugins: COMPLETE_PLUGINS,
+        roles: COMPLETE_ROLES,
+      })
 
-    expect(await screen.findByText('Add a source')).toBeDefined()
-    expect(screen.getByText('Setup is not finished')).toBeDefined()
-    expect(screen.getByText('One step is left to finish the setup.')).toBeDefined()
+      expect(await screen.findByText('Ajouter une source')).toBeDefined()
+      expect(screen.getByText('La configuration n\u2019est pas termin\u00e9e')).toBeDefined()
+      expect(screen.getByText('Une \u00e9tape reste pour terminer la configuration.')).toBeDefined()
+    })
   })
 
   // A disabled source is not one a plugin can come from: the official sporangium is seeded at
   // every boot and cannot be deleted, so disabling it is the only way to reach the source step.
   it('asks for a source when the only registry is disabled, with the note that explains it', async () => {
-    globalThis.localStorage?.setItem('mycelo.locale', 'fr')
-    try {
+    await inFrench(async () => {
       await withHealth(GERMINATED, {
         sources: [{ ...COMPLETE_SOURCES[0]!, enabled: false }],
         plugins: COMPLETE_PLUGINS,
@@ -1029,9 +1029,7 @@ describe('the guided path out of an empty substrate', () => {
       expect(await screen.findByText('Ajouter une source')).toBeDefined()
       expect(screen.getByText('La configuration n\u2019est pas termin\u00e9e')).toBeDefined()
       expect(screen.getByText(/Une source est un d\u00e9p\u00f4t git de plugins/)).toBeDefined()
-    } finally {
-      globalThis.localStorage?.removeItem('mycelo.locale')
-    }
+    })
   })
 
   it('counts a github source next to the local one as the source step done', async () => {
@@ -1076,14 +1074,16 @@ describe('the guided path out of an empty substrate', () => {
   // silently drop, and the operator would be walked past the one thing that is missing.
   it('withholds the guided panel entirely when one of its three counts was refused', async () => {
     await withHealth(GERMINATED, {
-      sources: [], plugins: { ...COMPLETE_PLUGINS, hypha: [] }, roles: [],
+      sources: [], plugins: NO_CHANNEL, roles: [],
       refuse: ['/api/sources'],
     })
 
     expect(await screen.findByRole('alert')).toBeDefined()
     expect(screen.queryByText('Nothing is installed yet')).toBeNull()
+    expect(screen.queryByText('Setup is not finished')).toBeNull()
     expect(screen.queryByText('Add a source')).toBeNull()
     expect(screen.queryByText('Install a channel')).toBeNull()
+    expect(screen.queryByText('Create a role')).toBeNull()
   })
 
   // ruling F16: the core's own boot log calls a zero-spore germination a substrate that

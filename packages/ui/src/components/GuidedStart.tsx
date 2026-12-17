@@ -30,7 +30,7 @@ export function GuidedStart(
   const t = useT()
   const steps = outstandingSteps(counts)
   if (steps.length === 0) return null
-  // A substrate with plugins is not an empty one: the heading must not claim it (row 1).
+  // A substrate with plugins is not an empty one: the heading must not claim it (rulings.md, "The guided card").
   const lead = plugins === 0 ? 'guided.nothingInstalledLead' : 'guided.remainingLead'
 
   return (
