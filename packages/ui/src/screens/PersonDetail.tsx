@@ -164,13 +164,14 @@ export function PersonDetail(): React.JSX.Element {
           )}
           {reviewError !== null && <p role="alert" className={`text-body ${crit.text}`}>{reviewError}</p>}
 
-          {/* Rows 2i-D-2 and 2i-R4: rights span the three left-column rows (the last one takes
-              the slack), so a short identities card does not leave a gap above the roles. */}
-          <div data-testid="person-grid" className="grid gap-4 md:grid-cols-2 md:grid-rows-[auto_auto_1fr] md:items-start">
-            {/* Row 2i-M-1: the DOM is now identities, roles, rights, so a phone (no `md:`) reads
-                the artboard's order structurally. `md:order-*` alone reconstructs 2i-D-1's
-                columns at desktop width. */}
-            <section className="space-y-3 rounded-xl border border-line bg-surface p-4 md:order-1">
+          {/* Rows 2i-D-2 and 2i-R4: the DOM is identities, roles, rights, name (2i-M-1, the phone
+              order). On desktop the rights span the three rows of column 2 (the last takes the
+              slack); without them the cards flow in two columns. */}
+          <div
+            data-testid="person-grid"
+            className={`grid gap-4 md:grid-cols-2 md:items-start ${granted !== null ? 'md:grid-rows-[auto_auto_1fr]' : ''}`}
+          >
+            <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
               <div className="flex items-baseline gap-2">
                 <h2 className="text-title font-semibold">{t('person.identities')}</h2>
                 <span aria-hidden="true" className="text-text/40">·</span>
@@ -194,7 +195,7 @@ export function PersonDetail(): React.JSX.Element {
               <p className="text-meta-lg text-text/60">{t('person.mergeManual')}</p>
             </section>
 
-            <section data-testid="roles" className="space-y-3 rounded-xl border border-line bg-surface p-4 md:order-3">
+            <section data-testid="roles" className="space-y-3 rounded-xl border border-line bg-surface p-4">
               <h2 className="text-title font-semibold">{t('person.roles')}</h2>
               <ul className="flex flex-wrap gap-2">
                 {heldRoles.map((role) => (
@@ -237,7 +238,7 @@ export function PersonDetail(): React.JSX.Element {
             </section>
 
             {granted !== null && (
-              <section data-testid="rights" className="space-y-3 rounded-xl border border-line bg-surface p-4 md:order-2 md:col-start-2 md:row-span-3 md:row-start-1">
+              <section data-testid="rights" className="space-y-3 rounded-xl border border-line bg-surface p-4 md:col-start-2 md:row-start-1 md:row-span-3">
                 <h2 className={`text-title font-semibold ${ok.text}`}>
                   {plural(t, 'person.mayRun', totalCommands, {
                     granted: granted.length, total: totalCommands,
@@ -258,7 +259,7 @@ export function PersonDetail(): React.JSX.Element {
               </section>
             )}
 
-            <section className="space-y-3 rounded-xl border border-line bg-surface p-4 md:order-4">
+            <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
               <form onSubmit={(e) => { void saveName(e) }} className="flex flex-wrap items-end gap-2">
                 <label className="block space-y-1">
                   <span className="text-meta text-text/60">{t('person.displayName')}</span>

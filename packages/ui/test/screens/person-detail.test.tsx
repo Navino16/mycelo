@@ -386,25 +386,31 @@ describe("a person's detail layout", () => {
     )
   })
 
-  // 2i-D-1: `md:order-*` alone reconstructs the desktop columns from the new DOM order.
-  it('reconstructs the desktop columns with md:order tokens', async () => {
-    mockApi({ person: TWO_ROLES })
-    renderDetail()
-
-    const roles = await screen.findByTestId('roles')
-    const rights = await screen.findByTestId('rights')
-    expect(roles.className.split(/\s+/)).toContain('md:order-3')
-    expect(rights.className.split(/\s+/)).toContain('md:order-2')
-  })
-
-  // 2i-R4: the tall rights card spans the left column's rows instead of sharing row one.
-  it('spans the rights card over the left column rows so the roles card is not pushed down', async () => {
+  // 2i-D-1 and 2i-R4: the rights card is placed explicitly and spans the rows of the left column.
+  it('places the rights card in column 2 over three rows, and the other cards nowhere explicit', async () => {
     mockApi({ person: TWO_ROLES })
     renderDetail()
 
     const rights = (await screen.findByTestId('rights')).className.split(/\s+/)
     for (const token of ['md:col-start-2', 'md:row-start-1', 'md:row-span-3']) expect(rights).toContain(token)
-    const grid = screen.getByTestId('person-grid').className.split(/\s+/)
-    expect(grid).toContain('md:grid-rows-[auto_auto_1fr]')
+    expect(screen.getByTestId('person-grid').className.split(/\s+/)).toContain('md:grid-rows-[auto_auto_1fr]')
+
+    const grid = screen.getByTestId('person-grid')
+    for (const card of Array.from(grid.children)) {
+      if (card === screen.getByTestId('rights')) continue
+      const tokens = card.className.split(/\s+/)
+      expect(tokens.filter((c) => /^md:(col|row|order)-/.test(c))).toEqual([])
+    }
+  })
+
+  it('keeps the two-column flow, with no row template, while the rights card is absent', async () => {
+    mockApi({ person: TWO_ROLES, rolesFail: true })
+    renderDetail()
+
+    const grid = await screen.findByTestId('person-grid')
+    await waitFor(() => { expect(screen.queryByTestId('rights')).toBeNull() })
+    const tokens = grid.className.split(/\s+/)
+    expect(tokens).toContain('md:grid-cols-2')
+    expect(tokens.some((c) => c.startsWith('md:grid-rows-'))).toBe(false)
   })
 })
