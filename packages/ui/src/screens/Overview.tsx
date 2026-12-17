@@ -476,7 +476,7 @@ function Search(
       || c.declared.toLowerCase().includes(needle))
 
   return (
-    <div className="w-full md:w-80">
+    <div className="w-full md:w-88">
       <input
         type="search"
         value={term}

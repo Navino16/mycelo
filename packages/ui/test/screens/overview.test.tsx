@@ -876,13 +876,13 @@ describe('the page title block', () => {
     for (const token of ['md:hidden', 'font-mono', 'text-meta-lg', 'text-text/60']) expect(tokens).toContain(token)
   })
 
-  // F6: at md:w-65 (260 px) the French placeholder `Rechercher plugins, personnes, commandes`
-  // is clipped; happy-dom measures nothing, so the width token is what can be pinned.
+  // F6: the French placeholder `Rechercher plugins, personnes, commandes` needs 289 px of
+  // text, measured in Chromium; md:w-80 left 270. happy-dom measures nothing, so the token is pinned.
   it('gives the desktop search room for its French placeholder', async () => {
     await withHealth(GERMINATED)
 
     const field = screen.getByLabelText('Search plugins, people, commands')
-    expect(field.parentElement?.className.split(/\s+/)).toContain('md:w-80')
+    expect(field.parentElement?.className.split(/\s+/)).toContain('md:w-88')
   })
 
   // useUptimeLine answers null for an unreadable uptime; `up 0s` is indistinguishable from a
