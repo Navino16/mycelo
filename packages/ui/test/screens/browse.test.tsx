@@ -348,6 +348,10 @@ describe('the detail the core attached to an unreachable source', () => {
     expect(within(alert).getByText('could not read it')).toBeDefined()
     const detail = within(alert).getByText(DETAIL)
     expect(detail.className.split(/\s+/)).toContain('font-mono')
+    expect(detail.className.split(/\s+/)).toContain('text-warn')
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING
+    expect(within(alert).getByText('could not read it').compareDocumentPosition(detail) & follows).toBeTruthy()
+    expect(within(alert).getByText(/not answering/).compareDocumentPosition(detail) & follows).toBeTruthy()
   })
 
   it('renders no empty element when there is no detail', async () => {

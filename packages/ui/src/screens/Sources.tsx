@@ -130,7 +130,7 @@ function SourceRow(
         {!browsable
           ? t('sources.localNote')
           : spores === undefined
-            ? detail !== undefined && <span className={`font-mono ${TONE_CLASSES.warn.text}`}>{detail}</span>
+            ? ''
             : plural(t, 'sources.catalogue', spores, { count: spores })}
       </span>
       <button
@@ -140,8 +140,15 @@ function SourceRow(
       >
         {t('sources.edit')}
       </button>
+      {detail !== undefined && (
+        <p className={`order-5 col-span-full break-words font-mono text-body md:order-none ${TONE_CLASSES.warn.text}`}>{detail}</p>
+      )}
     </li>
   )
+}
+
+function omit(record: Record<number, string>, id: number): Record<number, string> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== String(id)))
 }
 
 const BLANK: Draft = { label: '', location: '', token: '' }
@@ -159,13 +166,14 @@ export function Sources(): React.JSX.Element {
 
   function count(id: number): void {
     api.get<readonly SporeOffer[]>(`/api/sources/${String(id)}/spores`).then(
-      (offers) => { setCounts((prev) => ({ ...prev, [id]: (readArray<SporeOffer>(offers) ?? []).length })) },
+      (offers) => {
+        setCounts((prev) => ({ ...prev, [id]: (readArray<SporeOffer>(offers) ?? []).length }))
+        setDetails((prev) => omit(prev, id))
+      },
       (e: unknown) => {
         // An unreachable source shows no count and raises no alert, only the core's own words on its row.
-        if (e instanceof ApiError && typeof e.detail === 'string') {
-          const detail = e.detail
-          setDetails((prev) => ({ ...prev, [id]: detail }))
-        }
+        const detail = e instanceof ApiError && typeof e.detail === 'string' ? e.detail : undefined
+        setDetails((prev) => (detail === undefined ? omit(prev, id) : { ...prev, [id]: detail }))
       },
     )
   }
@@ -227,6 +235,7 @@ export function Sources(): React.JSX.Element {
         setSources((prev) => (prev ?? []).map((s) => (s.id === updated.id ? updated : s)))
         setDraft((prev) => ({ ...prev, token: updated.token ?? '' }))
         setFormError(null)
+        count(updated.id)
       },
       fail,
     )
@@ -285,8 +294,7 @@ export function Sources(): React.JSX.Element {
               ))}
             </ul>
           </div>
-          {/* The honest version of the design's unreachable card: no probe route exists, so
-              nothing here claims to know which source is down. */}
+          {/* No probe route exists: the lead stays generic, a failed source's own detail is on its row. */}
           <p className="text-body text-text/70">{t('sources.unreachableLead')}</p>
         </>
       )}

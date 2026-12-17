@@ -51,6 +51,8 @@ interface Options {
   patchRefusal?: string
   /** The `detail` an unreachable source's listing refusal carries. */
   detail?: string
+  /** What the listing does once a PATCH has landed: answer, or refuse with no detail. */
+  afterPatch?: 'heal' | 'refuse-bare'
 }
 
 /**
@@ -60,6 +62,7 @@ interface Options {
 function mockApi(initial: readonly SourceDto[], opts: Options = {}): { calls: Call[] } {
   const calls: Call[] = []
   let list = [...initial]
+  let patched = false
   globalThis.fetch = mock((url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
@@ -69,9 +72,10 @@ function mockApi(initial: readonly SourceDto[], opts: Options = {}): { calls: Ca
 
     const spores = /^\/api\/sources\/(\d+)\/spores$/.exec(url)
     if (method === 'GET' && spores !== null) {
-      const count = opts.catalogues?.[Number(spores[1])]
+      const count = patched && opts.afterPatch === 'heal' ? 5 : opts.catalogues?.[Number(spores[1])]
+      const detail = patched && opts.afterPatch === 'refuse-bare' ? undefined : opts.detail
       return Promise.resolve(count === undefined
-        ? json({ error: { message: 'could not be read', ...(opts.detail === undefined ? {} : { detail: opts.detail }) } }, 400)
+        ? json({ error: { message: 'could not be read', ...(detail === undefined ? {} : { detail }) } }, 400)
         : json(offers(count)))
     }
 
@@ -86,6 +90,7 @@ function mockApi(initial: readonly SourceDto[], opts: Options = {}): { calls: Ca
       if (opts.patchRefusal !== undefined) {
         return Promise.resolve(json({ error: { message: opts.patchRefusal } }, 409))
       }
+      patched = true
       const id = Number(patch[1])
       list = list.map((s) => (s.id === id ? { ...s, ...body as object } : s))
       const saved = list.find((s) => s.id === id)
@@ -208,13 +213,31 @@ describe('the sources list', () => {
   })
 
   it('shows the detail the core gave for the source that cannot answer, on its own row', async () => {
-    const detail = 'the rate limit is exhausted, resetting at 14:35:39; a token on this source raises it from 60 to 5000 requests an hour'
+    const detail = 'GitHub answered 403 for /tags?per_page=100: the rate limit is exhausted, resetting at 2026-09-14T14:35:39.000Z; a token on this source raises it from 60 to 5000 requests an hour'
     mockApi([OFFICIAL, THIRD_PARTY], { catalogues: { 1: 61 }, detail })
     renderSources()
 
-    expect(await within(await screen.findByTestId('source-2')).findByText(detail)).toBeDefined()
+    const line = await within(await screen.findByTestId('source-2')).findByText(detail)
+    const row = screen.getByTestId('source-2')
+    expect(line.parentElement).toBe(row)
+    expect(line.className.split(/\s+/)).toContain('col-span-full')
+    expect(line.className.split(/\s+/)).toContain('text-warn')
     expect(within(screen.getByTestId('source-1')).queryByText(detail)).toBeNull()
     expect(screen.getByText(/An unreachable source blocks installing/)).toBeDefined()
+  })
+
+  it.each(['heal', 'refuse-bare'] as const)('drops the stale detail once a save recounts the source (%s)', async (afterPatch) => {
+    const { calls } = mockApi([THIRD_PARTY], { detail: 'the rate limit is exhausted', afterPatch })
+    renderSources()
+    expect(await screen.findByText('the rate limit is exhausted')).toBeDefined()
+    const sheet = await openEdit(2)
+
+    fireEvent.change(within(sheet).getByLabelText(/Token/), { target: { value: 'brand-new-token' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => { expect(calls.filter((c) => c.url === '/api/sources/2/spores')).toHaveLength(2) })
+    await waitFor(() => { expect(screen.queryByText('the rate limit is exhausted')).toBeNull() })
+    if (afterPatch === 'heal') expect(await screen.findByText('5 spores')).toBeDefined()
   })
 
   it('renders nothing in the catalogue cell when the refusal has no detail', async () => {
@@ -223,7 +246,7 @@ describe('the sources list', () => {
 
     await waitFor(() => { expect(within(screen.getByTestId('source-1')).getByText('61 spores')).toBeDefined() })
     const row = screen.getByTestId('source-2')
-    expect(row.children[3]?.childElementCount).toBe(0)
+    expect(row.children).toHaveLength(5)
     expect(row.children[3]?.textContent).toBe('')
   })
 
