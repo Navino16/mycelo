@@ -245,7 +245,7 @@ export function Overview(): React.JSX.Element {
               {/* One container for the whole health body: the phone order is the DOM order,
                   and the desktop frame's side-by-side comes from explicit grid placement, so
                   the four calm counters render last and still sit beside the card (ruling F12). */}
-              <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[2fr_1fr] lg:items-start">
+              <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[2fr_1fr]">
                 <div className="lg:col-start-1 lg:row-start-1">
                   <HealthCard stats={stats} systemsDown={degradedRhizas.length} />
                 </div>
@@ -408,7 +408,7 @@ function HealthCard(
   const legend = entries.filter((entry) => entry.value > 0)
 
   return (
-    <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
+    <section className="h-full space-y-3 rounded-xl border border-line bg-surface p-4">
       <h2 className="text-meta uppercase tracking-wide text-text/60">{t('overview.health')}</h2>
       {/* Withheld renders nothing, never 0 and never a marker: `0 of 0` reads as an empty
           substrate, and `—` means a confirmed-empty field elsewhere in the SPA. */}

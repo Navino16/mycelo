@@ -57,7 +57,9 @@ describe('the shell body clears the phone nav bar', () => {
     await renderAt('/plugins')
     const main = document.querySelector('main')
 
-    expect(main?.className).toContain('pb-20')
-    expect(main?.className).toContain('md:pb-4')
+    const tokens = main?.className.split(/\s+/)
+
+    expect(tokens).toContain('pb-24')
+    expect(tokens).toContain('md:pb-4')
   })
 })

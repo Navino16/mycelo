@@ -1161,6 +1161,18 @@ describe('the overview stacking order on a phone', () => {
     expect(tiles.className).toContain('lg:row-start-1')
   })
 
+  // 1a-R3: the card is as tall as the tile block beside it. Layout is not computed by happy-dom;
+  // the height itself is evidenced by the captures in docs/superpowers/9.9a/task-14.
+  it('lets the health card stretch to the tile block instead of aligning to the start', async () => {
+    await withHealth(ONE_DORMANT, BUSY)
+    const container = screen.getByTestId('overview-tiles').parentElement
+    const card = sectionOf('Substrate health')
+
+    expect(container?.className.split(/\s+/)).toContain('lg:grid')
+    expect(container?.className.split(/\s+/)).not.toContain('lg:items-start')
+    expect(card.className.split(/\s+/)).toContain('h-full')
+  })
+
   // 1a-overview-mobile draws the four health counts as inline `28 germinated` pairs; the
   // desktop frame stacks the label over a hero number.
   it('renders each health count inline on a phone and stacked above md', async () => {
