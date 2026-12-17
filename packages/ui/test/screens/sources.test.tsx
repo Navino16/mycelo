@@ -222,8 +222,22 @@ describe('the sources list', () => {
     expect(line.parentElement).toBe(row)
     expect(line.className.split(/\s+/)).toContain('col-span-full')
     expect(line.className.split(/\s+/)).toContain('text-warn')
+    expect(line.className.split(/\s+/)).toContain('order-5')
+    expect(line.className.split(/\s+/)).toContain('md:order-none')
     expect(within(screen.getByTestId('source-1')).queryByText(detail)).toBeNull()
     expect(screen.getByText(/An unreachable source blocks installing/)).toBeDefined()
+  })
+
+  it('fires no count request when a local source is saved', async () => {
+    const { calls } = mockApi([LOCAL])
+    renderSources()
+    const sheet = await openEdit(4)
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => { expect(calls.some((c) => c.method === 'PATCH')).toBe(true) })
+    await waitFor(() => { expect(within(sheet).getByLabelText(/Token/)).toBeDefined() })
+    expect(calls.filter((c) => c.url.endsWith('/spores'))).toHaveLength(0)
   })
 
   it.each(['heal', 'refuse-bare'] as const)('drops the stale detail once a save recounts the source (%s)', async (afterPatch) => {

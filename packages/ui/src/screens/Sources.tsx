@@ -235,7 +235,7 @@ export function Sources(): React.JSX.Element {
         setSources((prev) => (prev ?? []).map((s) => (s.id === updated.id ? updated : s)))
         setDraft((prev) => ({ ...prev, token: updated.token ?? '' }))
         setFormError(null)
-        count(updated.id)
+        if (updated.driver !== 'local') count(updated.id)
       },
       fail,
     )
