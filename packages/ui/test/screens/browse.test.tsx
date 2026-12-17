@@ -334,7 +334,7 @@ describe('a source that answered a refusal, not a silence', () => {
   })
 })
 
-// 2f-R2/2e: "il manque l'action rapide" — the whole row is the target, not just the name.
+// 2f-R2
 /** The navigable element: the <li> keeps its listitem role, the link role sits on its child. */
 async function rowOf(testId: string): Promise<HTMLElement> {
   return (await screen.findByTestId(testId)).firstElementChild as HTMLElement
@@ -368,8 +368,6 @@ describe('an offer row navigates as a whole', () => {
     expect(screen.getByTestId('path')).toHaveProperty('textContent', '/sources/1/spores/spore-2')
   })
 
-  // The row's onClick and the name <Link>'s own click handler both fire on a click through
-  // the link; without event.stopPropagation() on the Link this pushes history twice.
   it('routes the name link to the same place exactly once, not pushing history twice', async () => {
     serve({ offers: offers(1) })
     renderBrowseRouted()

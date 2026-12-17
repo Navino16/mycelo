@@ -379,7 +379,7 @@ describe('the roles list at scale', () => {
   })
 })
 
-// 2f-R2: the whole row navigates, not just the name — see Graph.tsx's node mark for the shape.
+// 2f-R2
 /** The navigable element: the <li> keeps its listitem role, the link role sits on its child. */
 async function rowOf(testId: string): Promise<HTMLElement> {
   return (await screen.findByTestId(testId)).firstElementChild as HTMLElement
@@ -413,8 +413,6 @@ describe('a role row navigates as a whole', () => {
     expect(screen.getByTestId('path')).toHaveProperty('textContent', '/roles/family')
   })
 
-  // The row's onClick and the name <Link>'s own click handler both fire on a click through
-  // the link; without event.stopPropagation() on the Link this pushes history twice.
   it('routes the name link to the same place exactly once, not pushing history twice', async () => {
     mockApi()
     renderRolesRouted()

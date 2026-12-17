@@ -1292,10 +1292,10 @@ describe('an attention row navigates as a whole', () => {
     expect(path()).toBe('/plugins/radarr')
   })
 
-  it('routes to the plugin when the focused row gets Enter or Space', async () => {
+  it.each(['Enter', ' '])('routes to the plugin when the focused row gets %j', async (key) => {
     renderRouted()
     const row = screen.getByTestId('attention-radarr').firstElementChild as HTMLElement
-    fireEvent.keyDown(row, { key: ' ' })
+    fireEvent.keyDown(row, { key })
     expect(await screen.findByText('plugin detail')).toBeDefined()
     expect(path()).toBe('/plugins/radarr')
   })
@@ -1321,6 +1321,7 @@ describe('an attention row navigates as a whole', () => {
   it('leaves Enter on an inner link to the link, so the row does not navigate on it', () => {
     renderRouted()
     fireEvent.keyDown(screen.getByRole('link', { name: ROW.action.label }), { key: 'Enter' })
+    expect(path()).toBe('/')
     fireEvent.keyDown(screen.getByRole('link', { name: 'radarr' }), { key: 'Enter' })
     expect(path()).toBe('/')
   })
