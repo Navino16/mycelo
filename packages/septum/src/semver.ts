@@ -32,9 +32,6 @@ function identifiers(pre: string | undefined): readonly (string | number)[] {
 /** Strips build metadata, which semver excludes from precedence entirely. */
 export function parseVersion(input: string): Version | null {
   const withoutBuild = input.trim().replace(/\+.*$/, '').replace(/^[v=]+/, '')
-  // Bun reads an empty version as 0.0.0 rather than as a failure. Measured on 1.4.0, and
-  // reproduced so the two never disagree; no caller of this module passes one.
-  if (withoutBuild === '') return { major: 0, minor: 0, patch: 0, pre: [] }
   const m = VERSION.exec(withoutBuild)
   if (m === null) return null
   return {
