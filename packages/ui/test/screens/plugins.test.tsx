@@ -134,7 +134,10 @@ describe('the plugins list', () => {
       hypha: [p('g', 'hypha', 'germinated'), p('h', 'hypha', 'dormant'), p('i', 'hypha', 'disabled')],
       rhiza: [p('j', 'rhiza', 'germinated'), p('k', 'rhiza', 'pending')],
       enzyme: [p('l', 'enzyme', 'disabled'), p('m', 'enzyme', 'disabled')],
-      inhibitor: [],
+      inhibitor: [
+        p('n', 'inhibitor', 'dormant'), p('o', 'inhibitor', 'dormant'),
+        p('q', 'inhibitor', 'disabled'), p('r', 'inhibitor', 'disabled'),
+      ],
       unknown: [],
     }
     const counter = async (kind: string): Promise<string> => {
@@ -160,6 +163,7 @@ describe('the plugins list', () => {
       expect(await counter('rhiza')).toMatch(/\D2⌄$/)
       expect(await counter('rhiza')).not.toContain('all germinated')
       expect(await counter('enzyme')).toContain('2 · 2 disabled')
+      expect(await counter('inhibitor')).toContain('4 · 2 dormant · 2 disabled')
     })
 
     it('says the same in French', async () => {
@@ -168,10 +172,11 @@ describe('the plugins list', () => {
         serve(OTHER)
         renderPlugins()
 
-        expect(await counter('hypha')).toContain('3 · dormants\u00a0: 1 · désactivés\u00a0: 1')
+        expect(await counter('hypha')).toContain('3 · 1 dormant · 1 désactivé')
         expect(await counter('rhiza')).not.toContain('tous germés')
         expect(await counter('rhiza')).toMatch(/\D2⌄$/)
         expect(await counter('enzyme')).toContain('2 · 2 désactivés')
+        expect(await counter('inhibitor')).toContain('4 · 2 dormants · 2 désactivés')
       } finally {
         globalThis.localStorage?.removeItem('mycelo.locale')
       }
