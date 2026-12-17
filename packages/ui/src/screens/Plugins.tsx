@@ -77,7 +77,7 @@ export function Plugins(): React.JSX.Element {
             />
             <Link
               to="/sources"
-              className="shrink-0 rounded-md bg-accent px-3 py-2 font-medium text-accent-ink"
+              className="shrink-0 rounded-md bg-accent px-3 py-2 text-body font-medium text-accent-ink"
             >
               {t('plugins.inoculate')}
             </Link>

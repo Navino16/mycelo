@@ -258,7 +258,7 @@ export function Sources(): React.JSX.Element {
           <button
             type="button"
             onClick={openAdd}
-            className="rounded-md bg-accent px-3 py-2 font-medium text-accent-ink"
+            className="rounded-md bg-accent px-3 py-2 text-body font-medium text-accent-ink"
           >
             {t('sources.add')}
           </button>

@@ -316,6 +316,8 @@ describe('the never-reviewed banner', () => {
     expect(heading.contains(chip)).toBe(false)
     expect(chip.closest('[data-testid="pageheader-title"]')).toBe(heading.parentElement)
     expect(button.closest('[data-testid="pageheader-actions"]')).not.toBeNull()
+    // 2i draws the button at its neighbours' 13 px, not the 16 px default.
+    expect(button.className.split(/\s+/)).toContain('text-body')
   })
 
   it('is absent for a reviewed person', async () => {

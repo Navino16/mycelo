@@ -114,7 +114,7 @@ export function PersonDetail(): React.JSX.Element {
     <button
       type="button"
       onClick={() => { void markReviewed() }}
-      className="rounded-md bg-accent px-3 py-2 font-medium text-accent-ink"
+      className="rounded-md bg-accent px-3 py-2 text-body font-medium text-accent-ink"
     >
       {t('person.markReviewed')}
     </button>
@@ -138,8 +138,8 @@ export function PersonDetail(): React.JSX.Element {
               </span>
             )}
             subtitle={plural(t, 'person.identityCount', identities.length, { count: identities.length })}
-            // Only where the banner is not: 2i-desktop draws the chip and the button, 2i-mobile
-            // the banner, never both on one screen.
+            // Chip or banner, never both, at every width: the banner needs the configured default
+            // role, so the chip stands in while none is configured, /api/config is refused or loading.
             beside={!person.reviewed && !banner ? <Chip label={t('person.neverReviewedTitle')} tone="warn" /> : undefined}
             actions={!person.reviewed && !banner ? reviewButton : undefined}
           />

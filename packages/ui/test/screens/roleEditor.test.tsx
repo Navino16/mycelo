@@ -652,6 +652,16 @@ describe('the editor header', () => {
     expect(count.closest('[data-testid="pageheader-title"]')).toBe(heading.parentElement)
   })
 
+  // 2g, 2i, 1b, 2d and 2f draw the header's primary at its neighbours' 13 px, not the 16 px default.
+  it('sizes the header primary at text-body', async () => {
+    mockApi({ commands: editorCommands(), holders: 9 })
+    renderEditor()
+
+    const button = await screen.findByRole('button', { name: 'Save this role' })
+    expect(button.closest('[data-testid="pageheader-actions"]')).not.toBeNull()
+    expect(button.className.split(/\s+/)).toContain('text-body')
+  })
+
   it('says one person, not 1 people, when a single holder has the role', async () => {
     mockApi({ commands: editorCommands(), holders: 1 })
     renderEditor()
@@ -677,8 +687,8 @@ describe('the editor header', () => {
     renderEditor()
 
     const counter = await screen.findByText('1 / 2', { selector: '.text-title' })
-    expect(counter.className).toContain(TONE_CLASSES.ok.text)
-    expect(counter.className).not.toContain(TONE_CLASSES.warn.text)
+    expect(counter.className.split(/\s+/)).toContain(TONE_CLASSES.ok.text)
+    expect(counter.className.split(/\s+/)).not.toContain(TONE_CLASSES.warn.text)
   })
 
   // Cancel is the control the SPA lacked: an operator who unticked half a role needs a way

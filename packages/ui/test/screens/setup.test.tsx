@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { I18nProvider } from '../../src/i18n.tsx'
 import { Setup } from '../../src/screens/Setup.tsx'
@@ -124,8 +124,8 @@ describe('the setup wizard', () => {
     globalThis.fetch = answered
     renderSetup()
 
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
-    expect(answered).toHaveBeenCalled()
+    await waitFor(() => { expect(answered).toHaveBeenCalled() })
+    await act(async () => {})
     expect(screen.getByText(globalThis.location.host)).toBeDefined()
     expect(screen.queryByText(/0\.0\.0/)).toBeNull()
   })

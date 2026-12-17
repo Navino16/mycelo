@@ -288,7 +288,7 @@ export function RoleEditor(): React.JSX.Element {
                 <button
                   type="button"
                   onClick={() => { void save() }}
-                  className="rounded-md bg-accent px-3 py-2 font-medium text-accent-ink"
+                  className="rounded-md bg-accent px-3 py-2 text-body font-medium text-accent-ink"
                 >
                   {t('role.save')}
                 </button>

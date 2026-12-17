@@ -513,6 +513,16 @@ describe('the plugins list chrome', () => {
     expect(tokens).toContain('md:w-auto')
   })
 
+  // 2g, 2i, 1b, 2d and 2f draw the header's primary at its neighbours' 13 px, not the 16 px default.
+  it('sizes the header primary at text-body', async () => {
+    serve(GROUPS)
+    renderPlugins()
+
+    const link = await screen.findByRole('link', { name: 'Inoculate' })
+    expect(link.closest('[data-testid="pageheader-actions"]')).not.toBeNull()
+    expect(link.className.split(/\s+/)).toContain('text-body')
+  })
+
   // design note 1b names all three corpora. A search over names alone passes a fixture whose
   // description and command name repeat the name, so each term below matches on one field only.
   it('finds a plugin by its command name, not by its own name alone', async () => {

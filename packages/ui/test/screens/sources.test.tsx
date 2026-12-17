@@ -116,6 +116,16 @@ async function openEdit(id: number): Promise<HTMLElement> {
 }
 
 describe('the sources list', () => {
+  // 2g, 2i, 1b, 2d and 2f draw the header's primary at its neighbours' 13 px, not the 16 px default.
+  it('sizes the header primary at text-body', async () => {
+    mockApi([OFFICIAL])
+    renderSources()
+
+    const button = await screen.findByRole('button', { name: 'Add a source' })
+    expect(button.closest('[data-testid="pageheader-actions"]')).not.toBeNull()
+    expect(button.className.split(/\s+/)).toContain('text-body')
+  })
+
   it('says something went wrong when the fetch fails, rather than staying blank', async () => {
     globalThis.fetch = mock(() => Promise.resolve(json({ error: { message: 'x' } }, 500)))
     renderSources()

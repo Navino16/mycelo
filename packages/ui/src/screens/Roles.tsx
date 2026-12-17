@@ -96,7 +96,7 @@ export function Roles(): React.JSX.Element {
           <button
             type="button"
             onClick={() => { setName(''); setAddError(null); setAdding(true) }}
-            className="rounded-md bg-accent px-3 py-2 font-medium text-accent-ink"
+            className="rounded-md bg-accent px-3 py-2 text-body font-medium text-accent-ink"
           >
             {t('roles.create')}
           </button>

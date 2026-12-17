@@ -176,6 +176,16 @@ describe('the roles list', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  // 2g, 2i, 1b, 2d and 2f draw the header's primary at its neighbours' 13 px, not the 16 px default.
+  it('sizes the header primary at text-body', async () => {
+    mockApi()
+    renderRoles()
+
+    const button = await screen.findByRole('button', { name: 'New role' })
+    expect(button.closest('[data-testid="pageheader-actions"]')).not.toBeNull()
+    expect(button.className.split(/\s+/)).toContain('text-body')
+  })
+
   // The default role does the real work (brief §7C) and must be visible, not buried.
   it('marks the row matching GET /api/config defaultRole, and only that row', async () => {
     mockApi()
