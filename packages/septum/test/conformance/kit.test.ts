@@ -198,6 +198,38 @@ describe('hypha conformance checks', () => {
     })
     expect(failures.join(' ')).toContain('threw instead of reporting')
   })
+  // An Invalid Date is still `instanceof Date`: only its NaN time tells it from a real one.
+  it('catches a hypha health() returning an Invalid Date as checkedAt', async () => {
+    const failures = await hyphaChecks({
+      ...goodHarness,
+      module: {
+        configSchema: config,
+        create: () => ({
+          async connect() {}, listen() {}, async stop() {}, async send() {},
+          async listGroupMembers() { return [] },
+          async health() { return { state: 'healthy' as const, checkedAt: new Date('not a date') } },
+        }),
+      },
+    })
+    expect(failures).toEqual(['health() returned no valid checkedAt date'])
+  })
+
+  it('catches a hypha health() resolving a primitive or null instead of a HealthStatus', async () => {
+    for (const [returned, expected] of [['healthy', 'healthy'], [null, 'null']] as const) {
+      const failures = await hyphaChecks({
+        ...goodHarness,
+        module: {
+          configSchema: config,
+          create: () => ({
+            async connect() {}, listen() {}, async stop() {}, async send() {},
+            async listGroupMembers() { return [] },
+            async health() { return returned as never },
+          }),
+        },
+      })
+      expect(failures).toEqual([`health() returned ${expected}, expected a HealthStatus`])
+    }
+  })
 })
 
 // ---------------------------------------------------------------------------

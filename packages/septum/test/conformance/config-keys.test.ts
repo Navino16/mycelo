@@ -141,3 +141,39 @@ test('a bare string messageKey stays silent when no catalogues are supplied, as 
   const schema = refusingWithKey('config.badUrl')
   expect(configSchemaFailures(schema, undefined, undefined, undefined)).toEqual([])
 })
+
+test('a refusal key only the empty object produces is caught even when invalidConfig is supplied', () => {
+  // `count: 'nope'` fails the field check, which stops zod before the object-level refine, so
+  // only the {} probe can produce the key.
+  const requiredOnEmpty = defineConfig(
+    z.object({ path: z.string().optional(), count: z.number().optional() })
+      .refine((v) => v.path !== undefined, { error: () => 'config.path.required' }),
+  )
+  const failures = configSchemaFailures(requiredOnEmpty, undefined, { path: '/ok', count: 'nope' }, {
+    en: { config: { other: 'x' } },
+  })
+  expect(failures).toEqual([
+    "configSchema refuses with key 'config.path.required', which no supplied catalogue declares",
+  ])
+})
+
+test('a wrong-domain ref both probes produce is reported once, not twice', () => {
+  const schema = refusingWithKey({ domain: 'radarr', key: 'config.badUrl' })
+  expect(configSchemaFailures(schema, undefined, { anything: true }, { en: { anything: 'x' } })).toEqual([
+    "configSchema refuses with a messageKey naming domain 'radarr' and key 'config.badUrl', which "
+    + "is never honoured — only 'common' is — so it renders its English message to the operator",
+  ])
+})
+
+test('a ref with an empty key names only its domain', () => {
+  const schema = refusingWithKey({ domain: 'radarr', key: '' })
+  expect(configSchemaFailures(schema, undefined, undefined, { en: { anything: 'x' } })).toEqual([
+    "configSchema refuses with a messageKey naming domain 'radarr', which "
+    + "is never honoured — only 'common' is — so it renders its English message to the operator",
+  ])
+})
+
+test('a ref with an empty domain names no domain, so it is not a wrong-domain claim', () => {
+  const schema = refusingWithKey({ domain: '', key: 'x' })
+  expect(configSchemaFailures(schema, undefined, undefined, { en: { anything: 'x' } })).toEqual([])
+})
