@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'bun:test'
 import { eq } from 'drizzle-orm'
 import { REDACTED } from '../../src/support/redaction.js'
-import { readSettings, writeSetting } from '../../src/config/store.js'
+import { readSettings, recordInstall, writeSetting } from '../../src/config/store.js'
 import { pluginInstall, pluginSetting } from '../../src/persistence/schema.js'
 import { addSource } from '../../src/sporangium/sources.js'
 import { inoculate } from '../../src/sporangium/inoculate.js'
@@ -529,6 +529,20 @@ describe('/api/plugins', () => {
     expect(answer.statusCode).toBe(200)
     expect(answer.json()).toMatchObject({
       available: false, reason: 'ce plugin ne prend aucune configuration',
+    })
+  })
+
+  // ping's refusal takes no parameter, so only a refusal that interpolates one pins reasonParams.
+  it('translates a schema refusal with its parameters in place', async () => {
+    booted = await bootAndLogin()
+    const { app, cookie } = booted
+    recordInstall(booted.served.state.db, 'vanished', 'rhiza')
+    const answer = await app.inject({
+      method: 'GET', url: '/api/plugins/vanished/schema', headers: { cookie, 'accept-language': 'fr' },
+    })
+    expect(answer.statusCode).toBe(200)
+    expect(answer.json()).toEqual({
+      available: false, reason: 'aucune spore nommée « vanished » n\'est présente sur le disque',
     })
   })
 

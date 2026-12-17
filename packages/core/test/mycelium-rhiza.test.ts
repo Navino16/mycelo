@@ -458,8 +458,14 @@ describe('createMyceliumApi, the phase 5 scopes', () => {
       const api = createMyceliumApi(emptyRegistry(), ['plugins.configure'], noSend, db, [dir]) as PluginsConfigure
       const schema = await api.formSchema('boomspore')
       expect(schema.available).toBe(false)
+      if (schema.available) return
       // The real cause, not merely "unavailable": an operator cannot act on the latter.
-      if (!schema.available) expect(schema.reason).toContain('import explodes')
+      expect(schema.reason).toContain('import explodes')
+      // The API translates this pair, so the cause must travel in it too.
+      expect(schema.reasonKey).toBe('config.schema.loadFailed')
+      const { name, detail } = schema.reasonParams ?? {}
+      expect(name).toBe('boomspore')
+      expect(String(detail)).toContain('import explodes')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

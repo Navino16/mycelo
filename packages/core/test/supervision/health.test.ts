@@ -151,6 +151,25 @@ describe('aggregateRuntimeHealth', () => {
   it('answers starting as degraded rather than inventing a third mode', async () => {
     expect((await aggregateRuntimeHealth({ status: 'starting' })).mode).toBe('degraded')
   })
+
+  // aggregateHyphaHealth is tested on its own below; this pins that the germinated branch calls it.
+  it('carries a hypha\'s own health()', async () => {
+    const germination = {
+      status: 'germinated' as const,
+      mycelium: {
+        registry: registry({
+          hyphae: [{
+            name: 'signal',
+            manifest: { name: 'signal', kind: 'hypha' },
+            instance: { health: () => Promise.resolve({ state: 'healthy', checkedAt: new Date(0) }) },
+          }] as unknown as Registry['hyphae'],
+        }),
+        ...NO_ADMISSION,
+      },
+    } as unknown as Germination
+    expect((await aggregateRuntimeHealth(germination)).hyphae)
+      .toEqual([{ hypha: 'signal', status: { state: 'healthy', checkedAt: new Date(0) } }])
+  })
 })
 
 describe('the mute counter reaches the health payload', () => {

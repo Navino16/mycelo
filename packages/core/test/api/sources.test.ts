@@ -1,7 +1,7 @@
 import { readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'bun:test'
-import type { SporangiumSource } from '@mycelo/septum'
+import { SEPTUM_VERSION, type SporangiumSource } from '@mycelo/septum'
 import type { DriverFactory, SporeOffer } from '../../src/sporangium/driver.js'
 import { recordInstall } from '../../src/config/store.js'
 import type { PluginGroups } from '../../src/api/routes/plugins.js'
@@ -47,7 +47,7 @@ async function addThirdParty(b: LoggedIn, label: string): Promise<SporangiumSour
 }
 
 const MANIFEST = (name: string): string =>
-  `kind: enzyme\nname: ${name}\nseptum: "^1.0"\n`
+  `kind: enzyme\nname: ${name}\nseptum: "${name === 'stale' ? '^0.1' : '^1.0'}"\n`
   + `commands:\n  - name: ${name}\n    description: x\n    respond: ${name}.reply\n`
   // `needy` is the two-warning case: third-party *and* an unsatisfied mandatory requirement.
   + (name === 'needy' ? 'requires:\n  - rhiza: absent-connector\n' : '')
@@ -468,6 +468,21 @@ describe('POST /api/sources/:id/inoculate', () => {
     expect(answer.statusCode).toBe(200)
     expect(answer.json<{ warnings: string[] }>().warnings).toEqual([
       '« elsewhere » n\'est pas le sporange officiel : ses spores ne sont pas relues avant publication',
+    ])
+  })
+
+  it('translates the out-of-range warning with the declared range and the running septum in place', async () => {
+    booted = await bootAndLogin({ spores: twoPluginsTwoCommands, driverFor: await fakeSporangium({ stale: ['0.1.0'] }) })
+    const { app, cookie } = booted
+    const seeded = await official(booted)
+
+    const answer = await app.inject({
+      method: 'POST', url: `/api/sources/${String(seeded.id)}/inoculate`,
+      headers: { cookie, 'accept-language': 'fr' }, payload: { name: 'stale' },
+    })
+    expect(answer.statusCode).toBe(200)
+    expect(answer.json<{ warnings: string[] }>().warnings).toEqual([
+      `« stale » déclare septum « ^0.1 », qui exclut le ${SEPTUM_VERSION} en cours d'exécution : il ne germera pas avant une nouvelle publication`,
     ])
   })
 
