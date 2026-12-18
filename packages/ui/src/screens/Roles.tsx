@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router'
 import { api, ApiError } from '../api/client.ts'
 import { readArray } from '../api/read.ts'
 import { Chip } from '../components/Chip.tsx'
-import { rowLink } from '../components/rowLink.ts'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { Sheet } from '../components/Sheet.tsx'
 import { TONE_CLASSES } from '../components/tone.ts'
@@ -152,10 +151,9 @@ export function Roles(): React.JSX.Element {
               const nameTone = patterns.includes('*') ? warn.text : isDefault ? ok.text : ''
               const to = `/roles/${role.name}`
               return (
-                // The grid lives on the inner div: a role on the <li> would erase its listitem role.
                 <li key={role.name} data-testid={`role-${role.name}`}>
                   <div
-                    {...rowLink(navigate, to)}
+                    onClick={() => { void navigate(to) }}
                     className={`grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 p-3 ${COLUMNS}`}
                   >
                     <div className="order-1 col-span-2 flex flex-wrap items-center gap-2 md:order-none md:col-span-1">

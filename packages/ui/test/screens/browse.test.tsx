@@ -414,19 +414,19 @@ describe('the detail the core attached to an unreachable source', () => {
 })
 
 // 2f-R2
-/** The navigable element: the <li> keeps its listitem role, the link role sits on its child. */
+/** The clickable element: the <li>'s only child. */
 async function rowOf(testId: string): Promise<HTMLElement> {
   return (await screen.findByTestId(testId)).firstElementChild as HTMLElement
 }
 
 describe('an offer row navigates as a whole', () => {
-  it('exposes the row as a keyboard-focusable link target', async () => {
+  it('keeps the row out of the tab order and out of the link role', async () => {
     serve({ offers: offers(1) })
     renderBrowseRouted()
 
     const offer = await rowOf('offer-spore-1')
-    expect(offer.getAttribute('role')).toBe('link')
-    expect(offer.getAttribute('tabindex')).toBe('0')
+    expect(offer.hasAttribute('role')).toBe(false)
+    expect(offer.hasAttribute('tabindex')).toBe(false)
     expect(offer.className.split(/\s+/)).toContain('cursor-pointer')
   })
 
@@ -439,15 +439,6 @@ describe('an offer row navigates as a whole', () => {
     expect(screen.getByTestId('path')).toHaveProperty('textContent', '/sources/1/spores/spore-1')
   })
 
-  it('routes to the spore detail when the focused row gets Enter', async () => {
-    serve({ offers: offers(2) })
-    renderBrowseRouted()
-
-    fireEvent.keyDown(await rowOf('offer-spore-2'), { key: 'Enter' })
-    expect(await screen.findByText('spore detail')).toBeDefined()
-    expect(screen.getByTestId('path')).toHaveProperty('textContent', '/sources/1/spores/spore-2')
-  })
-
   it('routes the name link to the same place exactly once, not pushing history twice', async () => {
     serve({ offers: offers(1) })
     renderBrowseRouted()
@@ -457,24 +448,6 @@ describe('an offer row navigates as a whole', () => {
     expect(screen.getByTestId('path')).toHaveProperty('textContent', '/sources/1/spores/spore-1')
 
     fireEvent.click(screen.getByRole('button', { name: 'go back' }))
-    expect(screen.getByTestId('path')).toHaveProperty('textContent', '/sources/1')
-  })
-
-  it('routes on Space for the focused row', async () => {
-    serve({ offers: offers(1) })
-    renderBrowseRouted()
-
-    fireEvent.keyDown(await rowOf('offer-spore-1'), { key: ' ' })
-    expect(await screen.findByText('spore detail')).toBeDefined()
-  })
-
-  // Enter on a focused inner link is activated natively by the browser; the row's key handler
-  // must not navigate a second time (nor to a second place).
-  it('leaves Enter on the name link to the link, so the row does not navigate on it', async () => {
-    serve({ offers: offers(1) })
-    renderBrowseRouted()
-
-    fireEvent.keyDown(await screen.findByRole('link', { name: 'spore-1' }), { key: 'Enter' })
     expect(screen.getByTestId('path')).toHaveProperty('textContent', '/sources/1')
   })
 })
