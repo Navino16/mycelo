@@ -1405,25 +1405,17 @@ describe('an attention row navigates as a whole', () => {
 
   const path = (): string | null => screen.getByTestId('path').textContent
 
-  it('exposes the row as a keyboard-focusable link target, the <li> staying a listitem', () => {
+  it('keeps the row out of the tab order and out of the link role, the <li> staying a listitem', () => {
     renderRouted()
     const row = screen.getByTestId('attention-radarr')
     expect(row.tagName).toBe('LI')
-    expect(row.firstElementChild?.getAttribute('role')).toBe('link')
-    expect(row.firstElementChild?.getAttribute('tabindex')).toBe('0')
+    expect(row.firstElementChild?.hasAttribute('role')).toBe(false)
+    expect(row.firstElementChild?.hasAttribute('tabindex')).toBe(false)
   })
 
   it('routes to the plugin when the row itself is clicked', async () => {
     renderRouted()
     fireEvent.click(screen.getByText(ROW.reason))
-    expect(await screen.findByText('plugin detail')).toBeDefined()
-    expect(path()).toBe('/plugins/radarr')
-  })
-
-  it.each(['Enter', ' '])('routes to the plugin when the focused row gets %j', async (key) => {
-    renderRouted()
-    const row = screen.getByTestId('attention-radarr').firstElementChild as HTMLElement
-    fireEvent.keyDown(row, { key })
     expect(await screen.findByText('plugin detail')).toBeDefined()
     expect(path()).toBe('/plugins/radarr')
   })
@@ -1446,14 +1438,6 @@ describe('an attention row navigates as a whole', () => {
     expect(path()).toBe('/')
   })
 
-  it('leaves Enter on an inner link to the link, so the row does not navigate on it', () => {
-    renderRouted()
-    fireEvent.keyDown(screen.getByRole('link', { name: ROW.action.label }), { key: 'Enter' })
-    expect(path()).toBe('/')
-    fireEvent.keyDown(screen.getByRole('link', { name: 'radarr' }), { key: 'Enter' })
-    expect(path()).toBe('/')
-  })
-
   it('words a dormant plugin as Dormant, not as an unreachable system', () => {
     render(
       <I18nProvider>
@@ -1462,19 +1446,5 @@ describe('an attention row navigates as a whole', () => {
     )
     expect(screen.getByText('Dormant')).toBeDefined()
     expect(screen.queryByText('Unreachable')).toBeNull()
-  })
-
-  it('ignores any other key on the row', () => {
-    renderRouted()
-    const row = screen.getByTestId('attention-radarr').firstElementChild as HTMLElement
-    expect(fireEvent.keyDown(row, { key: 'Tab' })).toBe(true)
-    expect(fireEvent.keyDown(row, { key: 'a' })).toBe(true)
-    expect(path()).toBe('/')
-  })
-
-  it.each(['Enter', ' '])('cancels the default action of %j, so Space does not scroll the page', (key) => {
-    renderRouted()
-    const row = screen.getByTestId('attention-radarr').firstElementChild as HTMLElement
-    expect(fireEvent.keyDown(row, { key })).toBe(false)
   })
 })

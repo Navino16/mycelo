@@ -491,19 +491,19 @@ describe('the roles list at scale', () => {
 })
 
 // 2f-R2
-/** The navigable element: the <li> keeps its listitem role, the link role sits on its child. */
+/** The clickable element: the <li>'s only child. */
 async function rowOf(testId: string): Promise<HTMLElement> {
   return (await screen.findByTestId(testId)).firstElementChild as HTMLElement
 }
 
 describe('a role row navigates as a whole', () => {
-  it('exposes the row as a keyboard-focusable link target', async () => {
+  it('keeps the row out of the tab order and out of the link role', async () => {
     mockApi()
     renderRolesRouted()
 
     const owner = await rowOf('role-owner')
-    expect(owner.getAttribute('role')).toBe('link')
-    expect(owner.getAttribute('tabindex')).toBe('0')
+    expect(owner.hasAttribute('role')).toBe(false)
+    expect(owner.hasAttribute('tabindex')).toBe(false)
   })
 
   it('routes to the role detail when the row itself is clicked', async () => {
@@ -515,15 +515,6 @@ describe('a role row navigates as a whole', () => {
     expect(screen.getByTestId('path')).toHaveProperty('textContent', '/roles/owner')
   })
 
-  it('routes to the role detail when the focused row gets Enter', async () => {
-    mockApi()
-    renderRolesRouted()
-
-    fireEvent.keyDown(await rowOf('role-family'), { key: 'Enter' })
-    expect(await screen.findByText('role detail')).toBeDefined()
-    expect(screen.getByTestId('path')).toHaveProperty('textContent', '/roles/family')
-  })
-
   it('routes the name link to the same place exactly once, not pushing history twice', async () => {
     mockApi()
     renderRolesRouted()
@@ -533,24 +524,6 @@ describe('a role row navigates as a whole', () => {
     expect(screen.getByTestId('path')).toHaveProperty('textContent', '/roles/owner')
 
     fireEvent.click(screen.getByRole('button', { name: 'go back' }))
-    expect(screen.getByTestId('path')).toHaveProperty('textContent', '/roles')
-  })
-
-  it('routes on Space for the focused row', async () => {
-    mockApi()
-    renderRolesRouted()
-
-    fireEvent.keyDown(await rowOf('role-owner'), { key: ' ' })
-    expect(await screen.findByText('role detail')).toBeDefined()
-  })
-
-  // Enter on a focused inner link is activated natively by the browser; the row's key handler
-  // must not navigate a second time (nor to a second place).
-  it('leaves Enter on the name link to the link, so the row does not navigate on it', async () => {
-    mockApi()
-    renderRolesRouted()
-
-    fireEvent.keyDown(await screen.findByRole('link', { name: 'owner' }), { key: 'Enter' })
     expect(screen.getByTestId('path')).toHaveProperty('textContent', '/roles')
   })
 })

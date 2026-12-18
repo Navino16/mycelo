@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api, ApiError } from '../api/client.ts'
 import { readArray } from '../api/read.ts'
 import { Breadcrumb } from '../components/Breadcrumb.tsx'
-import { rowLink } from '../components/rowLink.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { TONE_CLASSES } from '../components/tone.ts'
@@ -41,10 +40,9 @@ function OfferRow(
   const to = `/sources/${id}/spores/${offer.name}`
 
   return (
-    // The grid lives on the inner div: a role on the <li> would erase its listitem role.
     <li data-testid={`offer-${offer.name}`}>
       <div
-        {...rowLink(navigate, to)}
+        onClick={() => { void navigate(to) }}
         className="grid cursor-pointer items-baseline gap-x-3 gap-y-1 p-3 md:grid-cols-[minmax(0,2fr)_6rem_minmax(0,2fr)]"
       >
         <Link to={to} onClick={(e) => { e.stopPropagation() }} className="truncate font-mono">{offer.name}</Link>

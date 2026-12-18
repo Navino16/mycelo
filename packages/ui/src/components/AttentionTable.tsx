@@ -2,7 +2,6 @@ import { Link, useNavigate } from 'react-router'
 import { useT } from '../i18n.tsx'
 import { kindLabel } from '../kinds.ts'
 import { Dot } from './Dot.tsx'
-import { rowLink } from './rowLink.ts'
 import { EmptyState } from './EmptyState.tsx'
 import { TONE_CLASSES } from './tone.ts'
 import type { SporeKind } from '../api/types.ts'
@@ -63,10 +62,9 @@ export function AttentionTable({ rows }: { rows: readonly AttentionRow[] }): Rea
         {rows.map((row) => {
           const to = `/plugins/${row.name}`
           return (
-            // The grid lives on the inner div: a role on the <li> would erase its listitem role.
             <li key={`${row.state}:${row.name}`} data-testid={`attention-${row.name}`}>
               <div
-                {...rowLink(navigate, to)}
+                onClick={() => { void navigate(to) }}
                 className={`relative grid cursor-pointer gap-2 px-4 py-3 pr-9 md:pr-4 ${COLUMNS}`}
               >
                 <div className="min-w-0">
